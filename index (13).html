@@ -1,0 +1,2273 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบทะเบียนสินทรัพย์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    /* ========== โทนสีพาสเทล: ชมพู ฟ้า ส้มอ่อน เขียว (แก้สีทั้งแอปได้จากตรงนี้) ========== */
+    :root {
+      color-scheme: light;
+      --bg: #F6FAFD;
+      --surface: #FFFFFF;
+      --surface-2: #EEF5FB;
+      --line: #DCE7F1;
+      --track: #D9E4EE;
+      --ink: #2F3D56;
+      --ink-2: #62708A;
+      --rose: #FCD5E1;   --rose-ink: #933555;   --rose-2: #F5A8C0;   /* ชมพู */
+      --sky: #CFE8FA;    --sky-ink: #1F567D;    --sky-2: #9CCDF2;    /* ฟ้า */
+      --peach: #FFE0C7;  --peach-ink: #874813;  --peach-2: #FFBE8C;  /* ส้มอ่อน */
+      --mint: #CDEFD9;   --mint-ink: #1F6044;   --mint-2: #8FD9AE;   /* เขียว */
+      --other: #B4C2D1;
+      --primary: #F9C4D6;
+      --primary-ink: #74223F;
+      --danger: #C2456C;
+      --focus: #3F8FCB;
+      --shadow: 0 8px 28px rgba(60, 100, 140, .12);
+      --font-body: 'Noto Sans Thai', 'Thonburi', 'Leelawadee UI', Tahoma, sans-serif;
+      --font-display: 'Mitr', 'Noto Sans Thai', 'Thonburi', 'Leelawadee UI', Tahoma, sans-serif;
+    }
+
+    /* เครื่องที่ตั้งโหมดมืด: พื้นเข้ม ตัวอักษรพาสเทล */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #1A2130;
+        --surface: #242C3D;
+        --surface-2: #2C3549;
+        --line: #39445B;
+        --track: #414C64;
+        --ink: #EEF2F8;
+        --ink-2: #B1BCCF;
+        --rose: #4C2E3B;   --rose-ink: #FCD5E1;
+        --sky: #213F58;    --sky-ink: #CFE8FA;
+        --peach: #4E3724;  --peach-ink: #FFE0C7;
+        --mint: #1F4436;   --mint-ink: #CDEFD9;
+        --other: #66738A;
+        --danger: #F5A8C0;
+        --focus: #9CCDF2;
+        --shadow: 0 8px 28px rgba(0, 0, 0, .35);
+      }
+    }
+
+    /* ========== พื้นฐาน ========== */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.35; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus, input:focus, summary:focus, .photo-btn:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+    button:focus:not(:focus-visible), summary:focus:not(:focus-visible) { outline: none; }
+    .muted { color: var(--ink-2); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; }
+
+    main { max-width: 1040px; margin: 0 auto; padding-bottom: 104px; }
+    .view { padding: 16px; }
+    .card { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 18px; }
+
+    /* ---------- ปุ่ม ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 48px; padding: 0 20px;
+      border: 0; border-radius: 14px;
+      font-weight: 500; text-decoration: none;
+      transition: transform .12s ease;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn[disabled] { opacity: .6; cursor: default; }
+    .btn-primary { background: var(--primary); color: var(--primary-ink); }
+    .btn-soft { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+    .btn-lg { min-height: 56px; font-size: 17px; }
+    .btn-ghost { min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); font-size: 14px; }
+    .is-busy::after {
+      content: ''; width: 16px; height: 16px; margin-left: 10px;
+      border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- ช่องกรอก ---------- */
+    .field { display: block; margin-bottom: 14px; }
+    .field > span, .label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--ink-2); }
+    .input {
+      width: 100%; min-height: 48px; padding: 10px 14px;
+      font-size: 16px; /* 16px ขึ้นไป iOS จะไม่ซูมหน้าจอเองตอนแตะช่องกรอก */
+      background: var(--surface); color: var(--ink);
+      border: 1.5px solid var(--line); border-radius: 14px;
+    }
+    .input:focus { border-color: var(--focus); outline: none; box-shadow: 0 0 0 3px var(--sky); }
+    .field-row { display: grid; grid-template-columns: 1fr auto; grid-gap: 8px; }
+
+    /* ---------- แถบบน + เมนู ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--surface); border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; flex: 1; min-width: 0; margin-right: 10px; }
+    .brand-name { font-family: var(--font-display); font-weight: 500; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-mark { display: inline-flex; align-items: stretch; height: 24px; margin-right: 10px; flex: none; }
+    .brand-mark i { display: block; margin-right: 2px; border-radius: 2px; }
+    .brand-mark i:nth-child(1) { width: 4px; background: var(--rose-2); }
+    .brand-mark i:nth-child(2) { width: 2px; background: var(--sky-2); }
+    .brand-mark i:nth-child(3) { width: 6px; background: var(--peach-2); }
+    .brand-mark i:nth-child(4) { width: 3px; background: var(--mint-2); }
+    .brand-mark i:nth-child(5) { width: 5px; background: var(--rose-2); }
+    .topbar-right { display: flex; align-items: center; flex: none; }
+    .unit-chip {
+      max-width: 32vw; padding: 2px 10px; margin-right: 4px;
+      background: var(--sky); color: var(--sky-ink); border-radius: 999px;
+      font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .tabs {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-gap: 2px;
+      padding: 6px 8px;
+      padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+      background: var(--surface); border-top: 1px solid var(--line);
+    }
+    .tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 54px; padding: 0 2px; border: 0; border-radius: 14px;
+      background: none; color: var(--ink-2); font-size: 12px; white-space: nowrap;
+    }
+    .tab svg { width: 24px; height: 24px; }
+    .tab[aria-current="page"] { background: var(--sky); color: var(--sky-ink); font-weight: 500; }
+
+    .foot { padding: 8px 16px 0; text-align: center; font-size: 13px; color: var(--ink-2); }
+    .demo-banner { padding: 8px 16px; background: var(--peach); color: var(--peach-ink); font-size: 14px; text-align: center; }
+
+    /* ---------- เข้าสู่ระบบ ---------- */
+    .view-login { display: flex; align-items: center; justify-content: center; min-height: 82vh; }
+    .login-card { width: 100%; max-width: 400px; padding: 28px 24px; }
+    .login-card .brand-mark { height: 40px; margin: 0 0 14px; }
+    .login-card .brand-mark i { margin-right: 3px; border-radius: 3px; }
+    .login-card .brand-mark i:nth-child(1) { width: 7px; }
+    .login-card .brand-mark i:nth-child(2) { width: 3px; }
+    .login-card .brand-mark i:nth-child(3) { width: 10px; }
+    .login-card .brand-mark i:nth-child(4) { width: 5px; }
+    .login-card .brand-mark i:nth-child(5) { width: 8px; }
+    .login-card h1 { font-size: 26px; }
+    .login-card .muted { margin-bottom: 20px; }
+    .login-card .btn { width: 100%; margin-top: 6px; }
+    .form-error { margin-bottom: 12px; padding: 10px 14px; background: var(--rose); color: var(--rose-ink); border-radius: 12px; font-size: 14.5px; }
+
+    /* ---------- หน้าหลัก ---------- */
+    .home-head { margin: 6px 2px 16px; }
+    .home-head h1 { font-size: 26px; overflow-wrap: break-word; word-wrap: break-word; }
+    .progress-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .progress-top b { font-family: var(--font-display); font-weight: 500; font-size: 22px; margin-right: 6px; }
+    /* แถบความคืบหน้าทรงบาร์โค้ด: แท่งที่ระบายสีแล้ว = ตรวจนับแล้ว */
+    .stripes {
+      height: 46px; border-radius: 8px; overflow: hidden; background: var(--track);
+      -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px, #000 6px 7px, transparent 7px 10px, #000 10px 15px, transparent 15px 17px, #000 17px 19px, transparent 19px 20px, #000 20px 21px, transparent 21px 24px);
+      mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px, #000 6px 7px, transparent 7px 10px, #000 10px 15px, transparent 15px 17px, #000 17px 19px, transparent 19px 20px, #000 20px 21px, transparent 21px 24px);
+    }
+    .stripes-fill { width: 0; height: 100%; background: var(--mint-2); transition: width .5s ease; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 10px; margin: 14px 0; }
+    .stat { padding: 14px 8px; border-radius: 18px; text-align: center; }
+    .stat b { display: block; font-family: var(--font-display); font-weight: 500; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .stat span { display: block; font-size: 13px; line-height: 1.4; margin-top: 2px; }
+    .stat-total { background: var(--sky); color: var(--sky-ink); }
+    .stat-done { background: var(--mint); color: var(--mint-ink); }
+    .stat-left { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); } /* ยังไม่ได้ตรวจ = ไม่ระบายสี */
+    .home-actions { display: grid; grid-gap: 10px; }
+
+    /* ---------- สแกน ---------- */
+    .scan-grid, .scan-side { display: grid; grid-gap: 14px; }
+    .cam { position: relative; height: 66vw; max-height: 56vh; overflow: hidden; border-radius: 22px; background: #1D1A29; }
+    @supports (aspect-ratio: 1) { .cam { height: auto; aspect-ratio: 3 / 2; } }
+    .cam video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+    .cam-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    .guide { position: relative; width: 86%; height: 52%; border: 3px solid #CFE8FA; border-radius: 16px; box-shadow: 0 0 0 2000px rgba(24, 20, 38, .45); }
+    .scanline { position: absolute; left: 7%; right: 7%; top: 50%; height: 2px; border-radius: 2px; background: #FCD5E1; animation: sweep 2.4s ease-in-out infinite; }
+    @keyframes sweep { 0%, 100% { top: 14%; } 50% { top: 86%; } }
+    .cam.is-paused .scanline { animation-play-state: paused; opacity: .25; }
+    .cam-pill {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      max-width: 92%; padding: 3px 12px; border-radius: 999px;
+      background: rgba(24, 20, 38, .72); color: #fff; font-size: 13px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cam-tools { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+    .cam-btn { flex: none; min-width: 44px; height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #2F3D56; font-size: 13.5px; font-weight: 500; }
+    .cam-btn[aria-pressed="true"] { background: #FFE0C7; }
+    .zoom { flex: 1; display: flex; align-items: center; margin: 0 10px; color: #fff; font-size: 13px; }
+    .zoom input { flex: 1; min-width: 0; margin-left: 8px; }
+    .cam.has-error { height: auto; max-height: none; background: var(--surface); box-shadow: var(--shadow); }
+    @supports (aspect-ratio: 1) { .cam.has-error { aspect-ratio: auto; } }
+    .cam.has-error video, .cam.has-error .cam-shade, .cam.has-error .cam-pill, .cam.has-error .cam-tools { display: none; }
+    .cam-error { padding: 22px 18px; text-align: center; }
+    .cam-error h2 { font-size: 19px; margin-bottom: 6px; }
+    .cam-error p { font-size: 14.5px; color: var(--ink-2); margin-bottom: 8px; }
+    .cam-error ol { margin: 4px 0 10px; padding-left: 22px; text-align: left; font-size: 14.5px; color: var(--ink-2); }
+    .cam-error li { margin-bottom: 4px; }
+    .cam-actions { display: grid; grid-gap: 8px; margin: 12px 0 12px; }
+    .cam-actions .btn { width: 100%; }
+    label.btn { cursor: pointer; }
+    .cam-url { font-size: 13px !important; word-break: break-all; -webkit-user-select: all; user-select: all; }
+    .cam-tech { margin: 12px 0 0 !important; font-size: 12px !important; opacity: .75; word-break: break-all; }
+    .scan-hint { margin: 8px 4px 0; font-size: 13.5px; color: var(--ink-2); }
+
+    .result:empty { display: none; }
+    .result-note { text-align: center; color: var(--ink-2); }
+    .result-note h2 { font-size: 18px; color: var(--ink); margin-bottom: 2px; }
+    .result-note .btn { margin-top: 12px; }
+    .result-note p { overflow-wrap: break-word; word-wrap: break-word; }
+    .result-note .note-hint { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(128, 128, 128, .25); font-size: 14px; }
+    .note-err { background: var(--rose); color: var(--rose-ink); box-shadow: none; }
+    .note-err h2 { color: var(--rose-ink); }
+    .loading-row { display: flex; align-items: center; justify-content: center; }
+    .loading-row::before { content: ''; width: 18px; height: 18px; margin-right: 10px; border: 2.5px solid var(--sky-2); border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+
+    .tag-no { display: inline-block; padding: 1px 10px; margin-bottom: 6px; border-radius: 999px; background: var(--sky); color: var(--sky-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+    .asset h2 { font-size: 20px; overflow-wrap: break-word; word-wrap: break-word; }
+    .asset-meta { font-size: 14.5px; color: var(--ink-2); }
+    .badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: 14px; font-weight: 500; }
+    .st-ok { background: var(--mint); color: var(--mint-ink); }
+    .st-fix { background: var(--peach); color: var(--peach-ink); }
+    .st-sell { background: var(--rose); color: var(--rose-ink); }
+    .st-none { background: var(--surface-2); color: var(--ink-2); }
+    .saved-line { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); }
+    .saved-line p { font-size: 14px; color: var(--ink-2); }
+    .status-pick { display: grid; grid-gap: 8px; margin-top: 14px; }
+    .status-pick .label { margin: 0; }
+    .status-btn { min-height: 56px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 500; display: flex; align-items: center; justify-content: center; }
+    .status-btn:active { transform: scale(.985); }
+    .status-btn[disabled] { opacity: .55; }
+    .asset-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+    .more { margin-top: 10px; border-top: 1px solid var(--line); }
+    .more summary { padding: 10px 0 4px; font-size: 14.5px; color: var(--ink-2); cursor: pointer; }
+    .more dl { display: grid; grid-template-columns: auto 1fr; grid-gap: 4px 14px; margin: 6px 0 0; font-size: 14.5px; }
+    .more dt { color: var(--ink-2); }
+    .more dd { margin: 0; overflow-wrap: break-word; word-wrap: break-word; min-width: 0; }
+
+    .tools .photo-btn { width: 100%; margin-top: 12px; cursor: pointer; position: relative; }
+
+    /* ---------- รายงาน ---------- */
+    .report-form { margin-bottom: 14px; }
+    .report-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+    .chips { display: flex; flex-wrap: wrap; }
+    .chip { min-height: 40px; padding: 0 14px; margin: 0 6px 6px 0; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 14px; }
+    .chip[aria-pressed="true"] { background: var(--sky); border-color: var(--sky); color: var(--sky-ink); font-weight: 500; }
+    .table-wrap { overflow-x: auto; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { background: var(--sky); color: var(--sky-ink); font-weight: 500; white-space: nowrap; }
+    tbody tr:nth-child(even) { background: var(--surface-2); }
+    tbody tr:last-child td { border-bottom: 0; }
+    td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .empty-row td { text-align: center; color: var(--ink-2); padding: 22px 12px; }
+    .print-only { display: none; }
+
+    /* ---------- แดชบอร์ด ---------- */
+    .stats-6 .stat { margin: 0; }
+    .dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 6px 2px 10px; }
+    .dash-head h1 { font-size: 24px; margin-right: 12px; }
+    .dash-head > * { margin-bottom: 6px; }
+    .dash-tools { display: flex; align-items: center; flex: none; font-size: 13.5px; color: var(--ink-2); }
+    .dash-scope { margin-bottom: 8px; }
+    .dash-card { margin-bottom: 14px; }
+    .dash-card h2 { font-size: 18px; margin-bottom: 2px; }
+    .dash-card > .muted { font-size: 14px; }
+    .fill-0 { background: var(--mint-2); }
+    .fill-1 { background: var(--peach-2); }
+    .fill-2 { background: var(--rose-2); }
+    .fill-3 { background: var(--other); }
+    .fill-none { background: var(--track); }
+    /* แถบรวม: สัดส่วนของแต่ละสถานะเทียบกับสินทรัพย์ทั้งหมด */
+    .stack { display: flex; height: 20px; margin: 12px 0 6px; border-radius: 10px; overflow: hidden; background: var(--track); }
+    .stack span { display: block; height: 100%; transition: width .4s ease; }
+    .srow { padding: 10px 0; border-top: 1px solid var(--line); }
+    .srow:first-child { border-top: 0; }
+    .srow-top { display: flex; align-items: baseline; justify-content: space-between; }
+    .srow-name { display: flex; align-items: center; min-width: 0; }
+    .dot { flex: none; width: 12px; height: 12px; margin-right: 8px; border-radius: 4px; }
+    .srow-num { flex: none; margin-left: 10px; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .srow-num b { font-family: var(--font-display); font-weight: 500; font-size: 20px; color: var(--ink); margin-right: 4px; }
+    .srow-sub { font-size: 13.5px; color: var(--ink-2); padding-left: 20px; }
+    .dash-total { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14.5px; }
+    .dash-card .table-wrap { margin-top: 10px; box-shadow: none; border: 1px solid var(--line); }
+    .mini { display: inline-block; vertical-align: middle; width: 56px; height: 8px; margin-right: 6px; border-radius: 4px; overflow: hidden; background: var(--track); }
+    .mini span { display: block; height: 100%; background: var(--mint-2); }
+    tr.mine td { background: var(--sky); color: var(--sky-ink); font-weight: 500; }
+    td.pct { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    /* ---------- ผู้ดูแล: จัดการข้อมูลครุภัณฑ์ ---------- */
+    .admin-count { margin: 0 4px 8px; font-size: 14px; }
+    .admin-items { display: grid; grid-gap: 8px; margin-bottom: 14px; }
+    .arow {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 12px 14px; text-align: left;
+      border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+    }
+    .arow:active { background: var(--surface-2); }
+    .arow-main { display: block; min-width: 0; margin-right: 10px; }
+    .arow-main .tag-no { margin-bottom: 2px; }
+    .arow-desc { display: block; font-weight: 500; overflow-wrap: break-word; word-wrap: break-word; }
+    .arow-unit { display: block; font-size: 13.5px; color: var(--ink-2); }
+    .arow .badge { flex: none; }
+    .admin-more { width: 100%; }
+    .admin-editor h1 { font-size: 22px; }
+    .admin-editor > .muted { margin-bottom: 14px; font-size: 14.5px; }
+    .form-grid { display: grid; grid-gap: 0 14px; }
+    .form-grid .field.wide { grid-column: 1 / -1; }
+    select.input { -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%); background-position: calc(100% - 20px) 21px, calc(100% - 14px) 21px; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
+    .editor-actions { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 10px; margin-top: 6px; }
+    .danger-zone { display: flex; flex-wrap: wrap; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .danger-zone p { flex: 1 1 100%; margin-bottom: 8px; font-size: 14px; color: var(--ink-2); }
+    .btn-danger { background: var(--surface); color: var(--danger); border: 1.5px solid var(--danger); margin-right: 8px; }
+    .btn-danger.armed { background: var(--danger); color: var(--surface); }
+
+    /* ---------- แจ้งเตือนสั้น ๆ ---------- */
+    .toast {
+      position: fixed; left: 50%; bottom: 96px; z-index: 50;
+      transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+      max-width: 92vw; padding: 10px 18px; border-radius: 999px;
+      background: var(--ink); color: var(--bg); font-size: 15px; text-align: center;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.ok { background: var(--mint-2); color: #173F31; }
+    .toast.err { background: var(--rose-2); color: #5A1C33; }
+
+    /* มือถือจอแคบ: บีบตารางให้เห็นคอลัมน์สถานะโดยไม่ต้องเลื่อนข้าง */
+    @media (max-width: 559px) {
+      table { font-size: 13.5px; }
+      th, td { padding: 8px 6px; }
+      th { white-space: normal; }
+      td .badge { padding: 1px 8px; font-size: 13px; border-radius: 10px; }
+    }
+    @media (max-width: 420px) {
+      .mini { display: none; } /* จอแคบ: ตารางหน่วยงานแสดงเฉพาะตัวเลขเปอร์เซ็นต์ */
+      .dash-head h1 { font-size: 21px; }
+    }
+    @media (max-width: 359px) {
+      #view-report th:first-child, #view-report tbody tr:not(.empty-row) td:first-child { display: none; } /* จอเล็กมาก: ซ่อนคอลัมน์ลำดับที่ */
+    }
+
+    /* ---------- แท็บเล็ต / คอมพิวเตอร์ ---------- */
+    @media (min-width: 768px) {
+      main { padding-bottom: 32px; }
+      .view { padding: 24px; }
+      .tabs { position: static; max-width: 700px; margin: 18px auto 0; padding: 6px; border: 1px solid var(--line); border-radius: 18px; }
+      .tab { flex-direction: row; min-height: 44px; font-size: 15px; }
+      .tab svg { width: 20px; height: 20px; margin-right: 8px; }
+      .unit-chip { max-width: 40vw; font-size: 14px; }
+      .home-head h1 { font-size: 32px; }
+      .stat { padding: 22px 12px; }
+      .stat b { font-size: 40px; }
+      .stat span { font-size: 15px; }
+      .home-actions { grid-template-columns: 1fr 1fr; }
+      .stats-6 .stat b { font-size: 34px; }
+      .toast { bottom: 32px; }
+    }
+    @media (min-width: 900px) {
+      .stats-6 { grid-template-columns: repeat(6, 1fr); }
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .scan-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-gap: 22px; align-items: start; }
+      @supports (aspect-ratio: 1) { .cam { aspect-ratio: 4 / 3; } }
+    }
+    /* มือถือแนวนอน: กล้องซ้าย ผลลัพธ์ขวา */
+    @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+      .scan-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+      .cam { max-height: 70vh; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .scanline { animation: none; }
+      .stripes-fill, .toast, .btn, .stack span { transition: none; }
+    }
+
+    @media print {
+      .no-print, .topbar, .tabs, .foot, .toast, .demo-banner { display: none !important; }
+      .print-only { display: block; margin-bottom: 8px; }
+      body { background: #fff; color: #000; }
+      main { max-width: none; padding: 0; }
+      .view { padding: 0; }
+      .table-wrap { box-shadow: none; border-radius: 0; overflow: visible; }
+      table { font-size: 12px; }
+      th, td { border: 1px solid #999; padding: 6px 8px; }
+      th { background: #eee; color: #000; }
+      .badge { background: none; color: #000; padding: 0; font-weight: 400; }
+      .stack, .stack span, .dot, .mini, .mini span, .stripes, .stripes-fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .stat { border: 1px solid #999; background: none; color: #000; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="demo-banner" class="demo-banner" hidden>โหมดตัวอย่าง ยังไม่ได้เชื่อมต่อ Google Sheets ล็อกอินด้วยชื่อ admin เพื่อดูหน้าผู้ดูแล ทะเบียนตัวอย่าง 100000000001 ถึง 100000000008</div>
+
+  <header class="topbar" id="topbar" hidden>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="brand-name">ระบบทะเบียนสินทรัพย์</span>
+    </div>
+    <div class="topbar-right">
+      <span class="unit-chip" id="unit-chip"></span>
+      <button type="button" class="btn-ghost" id="btn-logout">ออก</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="เมนูหลัก" hidden>
+    <button type="button" class="tab" data-go="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>หน้าหลัก</span>
+    </button>
+    <button type="button" class="tab" data-go="scan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M16.5 9v6"/></svg>
+      <span>สแกน</span>
+    </button>
+    <button type="button" class="tab" data-go="dash">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg>
+      <span>แดชบอร์ด</span>
+    </button>
+    <button type="button" class="tab" data-go="report">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 9h3M9 13h6M9 17h6"/></svg>
+      <span>รายงาน</span>
+    </button>
+    <button type="button" class="tab" id="tab-admin" data-go="admin" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16zM13 7l4 4M14 20h6"/></svg>
+      <span>จัดการ</span>
+    </button>
+  </nav>
+
+  <main>
+    <!-- ===== เข้าสู่ระบบ ===== -->
+    <section id="view-login" class="view view-login">
+      <form class="card login-card" id="login-form" autocomplete="on">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <h1>ระบบทะเบียนสินทรัพย์</h1>
+        <p class="muted">เข้าสู่ระบบเพื่อตรวจนับสินทรัพย์ของหน่วยงาน</p>
+        <div class="form-error" id="login-error" role="alert" hidden></div>
+        <label class="field"><span>ชื่อผู้ใช้</span>
+          <input class="input" type="text" id="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        </label>
+        <label class="field"><span>รหัสผ่าน</span>
+          <input class="input" type="password" id="password" autocomplete="current-password">
+        </label>
+        <button type="submit" class="btn btn-primary btn-lg" id="btn-login">เข้าสู่ระบบ</button>
+      </form>
+    </section>
+
+    <!-- ===== หน้าหลัก ===== -->
+    <section id="view-home" class="view" hidden>
+      <div class="home-head">
+        <p class="muted">ข้อมูลสินทรัพย์ในหน่วยงาน</p>
+        <h1 id="unit-name"></h1>
+      </div>
+      <div class="card">
+        <div class="progress-top">
+          <span><b id="n-pct">0%</b>ตรวจนับแล้ว</span>
+          <button type="button" class="btn-ghost" id="btn-refresh">รีเฟรช</button>
+        </div>
+        <div class="stripes" id="stripes" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="ความคืบหน้าการตรวจนับ">
+          <div class="stripes-fill" id="stripes-fill"></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat stat-total"><b id="n-total">–</b><span>สินทรัพย์ทั้งหมด</span></div>
+        <div class="stat stat-done"><b id="n-done">–</b><span>ตรวจนับแล้ว</span></div>
+        <div class="stat stat-left"><b id="n-left">–</b><span>รอตรวจนับ</span></div>
+      </div>
+      <div class="home-actions">
+        <button type="button" class="btn btn-primary btn-lg" data-go="scan">สแกนบาร์โค้ด</button>
+        <button type="button" class="btn btn-soft btn-lg" data-go="report">ดูรายงาน</button>
+      </div>
+    </section>
+
+    <!-- ===== สแกนบาร์โค้ด ===== -->
+    <section id="view-scan" class="view" hidden>
+      <div class="scan-grid">
+        <div>
+          <div class="cam" id="cam">
+            <video id="video" playsinline webkit-playsinline muted autoplay></video>
+            <div class="cam-shade" aria-hidden="true"><div class="guide" id="guide"><span class="scanline"></span></div></div>
+            <div class="cam-pill" id="cam-pill" role="status">กำลังเปิดกล้อง…</div>
+            <div class="cam-tools">
+              <button type="button" class="cam-btn" id="btn-torch" aria-pressed="false" hidden>ไฟฉาย</button>
+              <label class="zoom" id="zoom-wrap" hidden>ซูม<input type="range" id="zoom" aria-label="ซูมกล้อง"></label>
+              <button type="button" class="cam-btn" id="btn-switch" hidden>สลับกล้อง</button>
+            </div>
+            <div class="cam-error" id="cam-error" hidden></div>
+          </div>
+          <p class="scan-hint" id="scan-hint">วางบาร์โค้ดให้อยู่ในกรอบ ถือห่างประมาณ 15 ถึง 25 ซม. ถ้าภาพเบลอให้ถอยออกแล้วใช้ซูมแทน</p>
+        </div>
+
+        <div class="scan-side">
+          <div id="result" class="result" aria-live="polite"></div>
+          <div class="card tools">
+            <form id="manual-form">
+              <label class="label" for="manual-code">พิมพ์เลขทะเบียนเอง</label>
+              <div class="field-row">
+                <input class="input" type="text" id="manual-code" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="เช่น 100000012345">
+                <button type="submit" class="btn btn-primary">ค้นหา</button>
+              </div>
+            </form>
+            <label class="btn btn-soft photo-btn" id="photo-btn">ถ่ายรูปบาร์โค้ดแทน
+              <input class="sr-only" type="file" id="photo" accept="image/*" capture="environment">
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== แดชบอร์ด ===== -->
+    <section id="view-dash" class="view" hidden>
+      <div class="dash-head">
+        <h1>สรุปยอดการตรวจนับ</h1>
+        <div class="dash-tools no-print">
+          <span id="d-updated"></span>
+          <button type="button" class="btn-ghost" id="btn-dash-refresh">รีเฟรช</button>
+        </div>
+      </div>
+      <div class="chips dash-scope no-print" id="dash-scope" role="group" aria-label="ขอบเขตข้อมูล">
+        <button type="button" class="chip" data-scope="unit" aria-pressed="true">หน่วยงานของฉัน</button>
+        <button type="button" class="chip" data-scope="all" aria-pressed="false">ทุกหน่วยงาน</button>
+      </div>
+
+      <div class="card result-note" id="dash-loading"><p class="loading-row">กำลังโหลดข้อมูล</p></div>
+
+      <div id="dash-body" hidden>
+        <div class="card">
+          <div class="progress-top">
+            <span><b id="d-pct">0%</b>ตรวจนับแล้ว</span>
+            <span class="muted" id="d-scope-name"></span>
+          </div>
+          <div class="stripes" id="d-stripes" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="ความคืบหน้าการตรวจนับ">
+            <div class="stripes-fill" id="d-stripes-fill"></div>
+          </div>
+        </div>
+        <div class="stats stats-6">
+          <div class="stat stat-total"><b id="d-total">0</b><span>ครุภัณฑ์ทั้งหมด</span></div>
+          <div class="stat stat-done"><b id="d-done">0</b><span>ตรวจนับแล้ว</span></div>
+          <div class="stat stat-left"><b id="d-left">0</b><span>รอตรวจนับ</span></div>
+          <div class="stat st-ok"><b id="d-s0">0</b><span id="d-s0-name">ใช้งานได้ปกติ</span></div>
+          <div class="stat st-fix"><b id="d-s1">0</b><span id="d-s1-name">ชำรุดรอซ่อม</span></div>
+          <div class="stat st-sell"><b id="d-s2">0</b><span id="d-s2-name">รอจำหน่าย</span></div>
+        </div>
+
+        <div class="card dash-card">
+          <h2>รายละเอียดตามสถานะ</h2>
+          <p class="muted">สัดส่วนเทียบกับครุภัณฑ์ทั้งหมด</p>
+          <div class="stack" id="d-stack" aria-hidden="true"></div>
+          <div id="d-rows"></div>
+          <p class="dash-total" id="d-value" hidden></p>
+        </div>
+
+        <div class="card dash-card" id="d-units-card" hidden>
+          <h2>ความคืบหน้ารายหน่วยงาน</h2>
+          <p class="muted">เรียงจากหน่วยงานที่เหลือรอตรวจนับมากที่สุด</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>หน่วยงาน</th><th>ทั้งหมด</th><th>ตรวจนับแล้ว</th><th>คืบหน้า</th></tr></thead>
+              <tbody id="d-units"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ผู้ดูแล: จัดการข้อมูลครุภัณฑ์ (เห็นเฉพาะบัญชี admin) ===== -->
+    <section id="view-admin" class="view" hidden>
+      <div id="admin-list">
+        <div class="dash-head">
+          <h1>จัดการข้อมูลครุภัณฑ์</h1>
+          <button type="button" class="btn btn-primary" id="btn-admin-add">เพิ่มรายการ</button>
+        </div>
+        <form class="card report-form" id="admin-search-form">
+          <label class="label" for="admin-q">ค้นหาจากทะเบียน เลขที่สินค้าคงคลัง คำอธิบาย หรือหน่วยงาน</label>
+          <div class="field-row">
+            <input class="input" type="text" id="admin-q" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="เว้นว่างเพื่อดูรายการล่าสุด">
+            <button type="submit" class="btn btn-soft" id="btn-admin-search">ค้นหา</button>
+          </div>
+        </form>
+        <p class="muted admin-count" id="admin-count"></p>
+        <div class="admin-items" id="admin-items"></div>
+        <button type="button" class="btn btn-soft admin-more" id="btn-admin-more" hidden>แสดงเพิ่ม</button>
+      </div>
+
+      <form class="card admin-editor" id="admin-editor" autocomplete="off" hidden>
+        <h1 id="admin-editor-title"></h1>
+        <p class="muted" id="admin-editor-sub"></p>
+        <div class="form-error" id="admin-error" role="alert" hidden></div>
+        <div class="form-grid" id="admin-fields"></div>
+        <div class="editor-actions">
+          <button type="submit" class="btn btn-primary" id="btn-admin-save">บันทึก</button>
+          <button type="button" class="btn btn-soft" id="btn-admin-cancel">ยกเลิก</button>
+        </div>
+        <div class="danger-zone" id="admin-danger" hidden>
+          <p>การลบจะเอาทั้งแถวออกจากชีต Assets และยกเลิกจากหน้านี้ไม่ได้</p>
+          <button type="button" class="btn btn-danger" id="btn-admin-delete">ลบรายการนี้</button>
+          <button type="button" class="btn btn-soft" id="btn-admin-keep" hidden>ไม่ลบ</button>
+        </div>
+        <datalist id="unit-list"></datalist>
+      </form>
+    </section>
+
+    <!-- ===== รายงาน ===== -->
+    <section id="view-report" class="view" hidden>
+      <form class="card report-form no-print" id="report-form">
+        <label class="label" for="costCenter">กรอกเลขศูนย์ต้นทุน</label>
+        <div class="field-row">
+          <input class="input" type="text" id="costCenter" autocomplete="off" enterkeyhint="search" required>
+          <button type="submit" class="btn btn-primary" id="btn-search">ค้นหา</button>
+        </div>
+      </form>
+
+      <div id="report-body" hidden>
+        <div class="print-only">
+          <h2>รายงานการตรวจนับสินทรัพย์</h2>
+          <p id="print-meta"></p>
+        </div>
+        <div class="stats">
+          <div class="stat stat-total"><b id="r-total">0</b><span>สินทรัพย์ทั้งหมด</span></div>
+          <div class="stat stat-done"><b id="r-done">0</b><span>ตรวจนับแล้ว</span></div>
+          <div class="stat stat-left"><b id="r-left">0</b><span>ยังไม่ได้ตรวจนับ</span></div>
+        </div>
+        <div class="report-bar no-print">
+          <div class="chips" role="group" aria-label="กรองรายการ">
+            <button type="button" class="chip" data-filter="all" aria-pressed="true">ทั้งหมด</button>
+            <button type="button" class="chip" data-filter="done" aria-pressed="false">ตรวจนับแล้ว</button>
+            <button type="button" class="chip" data-filter="left" aria-pressed="false">ยังไม่ได้ตรวจนับ</button>
+          </div>
+          <button type="button" class="btn btn-soft" id="btn-print">พิมพ์รายงาน</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ลำดับที่</th><th>ทะเบียนสินทรัพย์</th><th>คำอธิบายสินทรัพย์</th><th>สถานะสินทรัพย์</th></tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot no-print">
+    <p>&copy; 2024 คณะแพทยศาสตร์ จุฬาลงกรณ์มหาวิทยาลัย</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  /* เขียนด้วยไวยากรณ์ระดับ ES2017 โดยตั้งใจ (ไม่ใช้ ?. หรือ ??) เพื่อให้เบราว์เซอร์มือถือรุ่นเก่ารันได้ */
+  (function () {
+    'use strict';
+
+    /* ================= ตั้งค่า ================= */
+    /* Google ไม่ให้หน้าเว็บใน Apps Script (script.google.com) ใช้กล้องสดแล้ว ไฟล์นี้จึงใช้ได้ 2 ที่:
+       1) ใน Apps Script ตามเดิม: ทุกอย่างใช้ได้ ยกเว้นกล้องสด (ใช้ "ถ่ายรูปบาร์โค้ด" หรือพิมพ์เลขแทน)
+       2) วางไฟล์เดียวกันนี้บนโดเมนอื่นที่เป็น https (เช่น GitHub Pages): สแกนด้วยกล้องสดได้ทุกเครื่อง
+          โดยเรียกข้อมูลจาก Apps Script ผ่าน API_URL */
+    var API_URL = '';     // URL ของ Web app ที่ลงท้ายด้วย /exec  เช่น 'https://script.google.com/macros/s/XXXX/exec'
+    var SCANNER_URL = ''; // URL ของหน้านี้บนโดเมนอื่น เช่น 'https://ชื่อผู้ใช้.github.io/asset-scan/'  หน้าใน Apps Script จะมีปุ่มพาไป
+    var STATUSES = [
+      { value: 'ใช้งานได้ปกติ', cls: 'st-ok' },
+      { value: 'ชำรุดรอซ่อม', cls: 'st-fix' },
+      { value: 'รอจำหน่าย', cls: 'st-sell' }
+    ];
+    var UNSURVEYED_LABEL = 'ยังไม่ได้ตรวจนับ';
+    var CONFIRM_READS = 2;       // ต้องอ่านได้ค่าเดิมซ้ำกี่ครั้งจึงยอมรับ (กันอ่านเพี้ยน)
+    var MAX_DECODE_WIDTH = 1280; // ความกว้างสูงสุดของภาพที่ส่งเข้าตัวถอดรหัส
+    // ชนิดบาร์โค้ดที่อ่าน ยิ่งน้อยยิ่งเร็ว ตัดชนิดที่ไม่ได้ใช้ออกได้
+    var NATIVE_FORMATS = ['code_128', 'code_39', 'code_93', 'codabar', 'ean_13', 'ean_8', 'itf', 'qr_code'];
+    var ZXING_FORMATS = ['CODE_128', 'CODE_39', 'CODE_93', 'CODABAR', 'EAN_13', 'EAN_8', 'ITF', 'QR_CODE'];
+    var ZXING_URLS = [
+      'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
+      'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'
+    ];
+    var FIELDS = [
+      ['assetNumber', 'ทะเบียนสินทรัพย์'], ['subNumber', 'เลขที่ย่อย'], ['inventoryNumber', 'เลขที่สินค้าคงคลัง'],
+      ['description', 'คำอธิบายสินทรัพย์'], ['transferDate', 'วันที่โอนเป็นทุน'], ['acquisitionValue', 'มูลค่าการได้มา'],
+      ['costCenter', 'คำอธิบายศูนย์ต้นทุน'], ['usefulLife', 'อายุการใช้งาน'], ['brand', 'ยี่ห้อ'], ['model', 'รุ่น'],
+      ['serialNumber', 'หมายเลขเครื่อง'], ['location', 'ที่ตั้ง'], ['company', 'บริษัท'], ['fundingCenter', 'ศูนย์เงินทุน']
+    ];
+
+    /* ================= ตัวช่วย ================= */
+    function $(id) { return document.getElementById(id); }
+    function esc(v) {
+      return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function num(n) { var x = Number(n); return isFinite(x) ? x.toLocaleString('en-US') : '–'; }
+    function setBusy(btn, busy) { btn.disabled = busy; btn.classList.toggle('is-busy', busy); }
+    function statusClass(value) {
+      for (var i = 0; i < STATUSES.length; i++) if (STATUSES[i].value === value) return STATUSES[i].cls;
+      return 'st-none';
+    }
+    var store = {
+      get: function (k) { try { return window.localStorage.getItem('asset_' + k); } catch (e) { return null; } },
+      set: function (k, v) { try { window.localStorage.setItem('asset_' + k, v); } catch (e) {} },
+      del: function (k) { try { window.localStorage.removeItem('asset_' + k); } catch (e) {} }
+    };
+
+    var toastTimer = 0;
+    function toast(message, kind) {
+      var el = $('toast');
+      el.textContent = message;
+      el.className = 'toast show' + (kind ? ' ' + kind : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.className = 'toast'; }, 2800);
+    }
+
+    /* เสียงบี๊บ: ใช้ AudioContext ตัวเดียวตลอด และปลดล็อกตอนผู้ใช้แตะปุ่ม (ข้อกำหนดของ iOS) */
+    var audioCtx = null;
+    function unlockAudio() {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+    function beep() {
+      try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+      if (!audioCtx) return;
+      try {
+        var t = audioCtx.currentTime;
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 1046;
+        gain.gain.setValueAtTime(0.18, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.17);
+      } catch (e) {}
+    }
+
+    /* ================= เรียกเซิร์ฟเวอร์ (Apps Script) ================= */
+    var hasGAS = !!(typeof google !== 'undefined' && google.script && google.script.run);
+    var useAPI = !hasGAS && /^https?:\/\//.test(API_URL);
+    function server(name) {
+      var args = Array.prototype.slice.call(arguments, 1);
+      if (hasGAS) {
+        return new Promise(function (resolve, reject) {
+          var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+          runner[name].apply(runner, args);
+        });
+      }
+      if (useAPI) return callApi(name, args);
+      return Demo.call(name, args);
+    }
+
+    /* เรียก Apps Script จากหน้าเว็บที่อยู่นอก Apps Script (ต้องมี doPost ใน Code.gs)
+       ส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ส่งคำขอ preflight ซึ่ง Apps Script ไม่รองรับ */
+    var API_SETUP_HINT = 'เชื่อมต่อ Apps Script ไม่ได้ ตรวจสอบอินเทอร์เน็ต ' +
+      '(ผู้ดูแล: ตรวจว่า API_URL ถูกต้อง และ Deploy Web app เป็น "ผู้มีสิทธิ์เข้าถึง: ทุกคน" เวอร์ชันล่าสุด)';
+    function callApi(name, args) {
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 60000) : 0;
+      var opts = {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: name, args: args }),
+        redirect: 'follow',
+        credentials: 'omit'
+      };
+      if (controller) opts.signal = controller.signal;
+      return fetch(API_URL, opts).then(function (res) {
+        return res.text();
+      }).then(function (text) {
+        clearTimeout(timer);
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) {}
+        if (!data || typeof data.ok !== 'boolean') throw new Error(API_SETUP_HINT);
+        if (!data.ok) throw new Error(data.error || 'เกิดข้อผิดพลาดที่เซิร์ฟเวอร์');
+        return data.result;
+      }, function (err) {
+        clearTimeout(timer);
+        if (err && err.name === 'AbortError') throw new Error('เซิร์ฟเวอร์ตอบช้าเกินไป ลองอีกครั้ง');
+        throw new Error(API_SETUP_HINT);
+      });
+    }
+    function errText(err) {
+      return (err && err.message) ? err.message : 'เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง';
+    }
+
+    /* ================= สถานะของแอป ================= */
+    var state = {
+      view: 'login', unit: '', countsAt: 0,
+      current: null,      // { code, asset, mode: 'pick' | 'edit' | 'saved' | 'checked' }
+      awaiting: false,    // true = รอผู้ใช้เลือกสถานะ กล้องหยุดอ่านชั่วคราว
+      saving: false, lookupSeq: 0,
+      role: 'user', token: '',
+      report: null, reportQuery: '', reportFilter: 'all',
+      dash: null, dashAt: 0, dashScope: 'unit'
+    };
+
+    /* ================= สลับหน้า ================= */
+    function show(view) {
+      if (view === 'admin' && state.role !== 'admin') view = 'home';
+      if (state.view === 'scan' && view !== 'scan') Scanner.stop();
+      state.view = view;
+      ['login', 'home', 'scan', 'dash', 'report', 'admin'].forEach(function (v) { $('view-' + v).hidden = v !== view; });
+      var authed = view !== 'login';
+      $('topbar').hidden = !authed;
+      $('tabs').hidden = !authed;
+      var tabs = $('tabs').querySelectorAll('.tab');
+      for (var i = 0; i < tabs.length; i++) {
+        if (tabs[i].getAttribute('data-go') === view) tabs[i].setAttribute('aria-current', 'page');
+        else tabs[i].removeAttribute('aria-current');
+      }
+      window.scrollTo(0, 0);
+      if (view === 'scan') {
+        unlockAudio();
+        state.current = null; state.awaiting = false; state.lookupSeq++;
+        renderIdle();
+        Scanner.start();
+      }
+      if (view === 'home' && Date.now() - state.countsAt > 30000) refreshCounts(true);
+      if (view === 'dash') loadDash(false);
+      if (view === 'admin') Admin.open();
+    }
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest ? e.target.closest('[data-go]') : null;
+      if (el && state.unit) show(el.getAttribute('data-go'));
+    });
+
+    /* ================= เข้า/ออกระบบ ================= */
+    $('login-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var username = $('username').value.trim();
+      var password = $('password').value.trim();
+      if (!username) return;
+      var btn = $('btn-login');
+      $('login-error').hidden = true;
+      setBusy(btn, true);
+      try {
+        var r = await server('verifyLogin', username, password);
+        if (r && r.success) {
+          state.unit = r.unit;
+          state.role = r.role === 'admin' ? 'admin' : 'user';
+          state.token = r.token || '';
+          $('tab-admin').hidden = state.role !== 'admin'; // แท็บ "จัดการ" เห็นเฉพาะผู้ดูแล
+          $('unit-name').textContent = r.unit;
+          $('unit-chip').textContent = r.unit;
+          $('password').value = '';
+          if (r.counts) setCounts(r.counts); else refreshCounts(false);
+          show('home');
+          Engine.ready(); // เตรียมตัวถอดรหัสไว้ล่วงหน้า เปิดหน้าสแกนแล้วใช้ได้ทันที
+        } else {
+          $('login-error').textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+          $('login-error').hidden = false;
+        }
+      } catch (err) {
+        $('login-error').textContent = errText(err);
+        $('login-error').hidden = false;
+      } finally {
+        setBusy(btn, false);
+      }
+    });
+    function logout() {
+      Scanner.stop();
+      state.unit = ''; state.current = null; state.report = null;
+      state.role = 'user'; state.token = '';
+      $('tab-admin').hidden = true;
+      Admin.reset();
+      state.dash = null; state.dashAt = 0; state.dashScope = 'unit';
+      $('report-body').hidden = true;
+      $('costCenter').value = '';
+      show('login');
+    }
+    $('btn-logout').addEventListener('click', logout);
+
+    /* ================= ยอดสินทรัพย์ของหน่วยงาน ================= */
+    function setCounts(c) {
+      if (!c) return;
+      state.countsAt = Date.now();
+      var total = Number(c.totalAssets) || 0;
+      var done = Number(c.checkedAssets) || 0;
+      var pct = total ? Math.round(done / total * 100) : 0;
+      $('n-total').textContent = num(total);
+      $('n-done').textContent = num(done);
+      $('n-left').textContent = num(c.remainingAssets);
+      $('n-pct').textContent = pct + '%';
+      $('stripes-fill').style.width = (total ? done / total * 100 : 0) + '%';
+      $('stripes').setAttribute('aria-valuenow', String(pct));
+    }
+    async function refreshCounts(silent) {
+      if (!state.unit) return;
+      var btn = $('btn-refresh');
+      if (!silent) setBusy(btn, true);
+      try { setCounts(await server('getUnitAssetCount', state.unit)); }
+      catch (err) { if (!silent) toast('โหลดยอดสินทรัพย์ไม่สำเร็จ', 'err'); }
+      finally { if (!silent) setBusy(btn, false); }
+    }
+    $('btn-refresh').addEventListener('click', function () { refreshCounts(false); });
+
+    /* ================= ตัวถอดรหัสบาร์โค้ด =================
+       1) BarcodeDetector ของเบราว์เซอร์ (Android/Chrome) เร็วและแม่นที่สุด
+       2) ถ้าไม่มี (iPhone/iPad และเบราว์เซอร์อื่น) โหลด ZXing มาใช้แทนโดยอัตโนมัติ */
+    var nativePromise = null;
+    function getNativeDetector() {
+      if (!nativePromise) {
+        nativePromise = (async function () {
+          if (!('BarcodeDetector' in window)) return null;
+          try {
+            var supported = await window.BarcodeDetector.getSupportedFormats();
+            if (supported.indexOf('code_128') === -1 || supported.indexOf('code_39') === -1) return null;
+            var formats = NATIVE_FORMATS.filter(function (f) { return supported.indexOf(f) !== -1; });
+            return new window.BarcodeDetector({ formats: formats });
+          } catch (e) { return null; }
+        })();
+      }
+      return nativePromise;
+    }
+
+    function loadScript(url) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = url; s.async = true;
+        s.onload = resolve;
+        s.onerror = function () { if (s.parentNode) s.parentNode.removeChild(s); reject(new Error('load failed')); };
+        document.head.appendChild(s);
+      });
+    }
+    var zxingPromise = null;
+    function loadZXing() {
+      if (window.ZXing) return Promise.resolve();
+      if (!zxingPromise) {
+        zxingPromise = (async function () {
+          for (var i = 0; i < ZXING_URLS.length; i++) {
+            try { await loadScript(ZXING_URLS[i]); if (window.ZXing) return; } catch (e) {}
+          }
+          zxingPromise = null; // เปิดโอกาสให้ลองโหลดใหม่ภายหลัง
+          throw new Error('zxing unavailable');
+        })();
+      }
+      return zxingPromise;
+    }
+
+    var zxingReaders = {};
+    function zxingReader(thorough) {
+      var key = thorough ? 'thorough' : 'fast';
+      if (!zxingReaders[key]) {
+        var Z = window.ZXing;
+        var hints = new Map();
+        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, ZXING_FORMATS.map(function (f) { return Z.BarcodeFormat[f]; }));
+        if (thorough) hints.set(Z.DecodeHintType.TRY_HARDER, true);
+        var reader = new Z.MultiFormatReader();
+        reader.setHints(hints);
+        zxingReaders[key] = reader;
+      }
+      return zxingReaders[key];
+    }
+    function zxingDecode(ctx, w, h, thorough, altBinarizer) {
+      var Z = window.ZXing;
+      var px = ctx.getImageData(0, 0, w, h).data;
+      var lum = new Uint8ClampedArray(w * h);
+      for (var i = 0, j = 0; j < lum.length; i += 4, j++) {
+        lum[j] = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+      }
+      var source = new Z.RGBLuminanceSource(lum, w, h);
+      // สลับวิธีแปลงภาพขาวดำสองแบบ ช่วยให้อ่านได้ทั้งที่สว่างและที่แสงไม่สม่ำเสมอ
+      var binarizer = altBinarizer ? new Z.GlobalHistogramBinarizer(source) : new Z.HybridBinarizer(source);
+      var reader = zxingReader(thorough);
+      try { return reader.decodeWithState(new Z.BinaryBitmap(binarizer)).getText(); }
+      catch (e) { return ''; }
+      finally { reader.reset(); }
+    }
+
+    var Engine = {
+      kind: null, detector: null, nativeErrors: 0, readying: null,
+      ready: function () {
+        var self = this;
+        if (self.kind) return Promise.resolve(self.kind);
+        if (!self.readying) {
+          self.readying = (async function () {
+            try {
+              var det = await getNativeDetector();
+              if (det) { self.detector = det; self.kind = 'native'; return self.kind; }
+              await loadZXing();
+              self.kind = 'zxing';
+              return self.kind;
+            } catch (e) { return null; }
+            finally { self.readying = null; }
+          })();
+        }
+        return self.readying;
+      },
+      // n = ลำดับเฟรม ใช้สลับวิธีแปลงภาพของ ZXing
+      decode: async function (canvas, ctx, thorough, n) {
+        if (this.kind === 'native') {
+          try {
+            var codes = await this.detector.detect(canvas);
+            this.nativeErrors = 0;
+            for (var i = 0; i < codes.length; i++) if (codes[i].rawValue) return codes[i].rawValue;
+            return '';
+          } catch (e) {
+            // บางเครื่องประกาศว่ารองรับแต่ใช้จริงไม่ได้ ให้สลับไป ZXing เอง
+            if (++this.nativeErrors >= 5) { nativePromise = Promise.resolve(null); this.detector = null; this.kind = null; }
+            return '';
+          }
+        }
+        if (this.kind === 'zxing') return zxingDecode(ctx, canvas.width, canvas.height, thorough, n % 2 === 1);
+        return '';
+      }
+    };
+
+    /* ================= กล้อง =================
+       เปิดกล้องหลังให้ได้ในทุกยี่ห้อ ทุกรุ่น (Android, iPhone, iPad, แท็บเล็ต):
+       - ขอกล้องหลังแบบบังคับก่อน แล้วผ่อนเงื่อนไขลงทีละขั้น (บางเครื่องไม่ระบุว่ากล้องไหนหน้า/หลัง)
+       - มีคำขอเปิดกล้องค้างได้ทีละคำขอเดียว กันหน้าต่างขออนุญาตซ้อนกัน
+         (Chrome จะบล็อกกล้องของเว็บเองอัตโนมัติ ถ้าหน้าต่างขออนุญาตถูกปิดทิ้งหลายครั้ง)
+       - เปิดไม่ได้ก็บอกสาเหตุจริง พร้อมวิธีแก้ของเครื่อง/เบราว์เซอร์นั้น และมีปุ่มถ่ายรูปบาร์โค้ดแทนเสมอ */
+    var PILL_AIM = 'เล็งบาร์โค้ดให้อยู่ในกรอบ';
+    var UA = navigator.userAgent || '';
+    var ENV = (function () {
+      var isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var isAndroid = /Android/i.test(UA);
+      var line = /\bLine\//i.test(UA);
+      var standalone = window.navigator.standalone === true; // เพิ่มไว้ที่หน้าจอโฮมของ iPhone
+      var inApp = line ||
+        /FBAN|FBAV|FB_IAB|FBIOS|Instagram|MicroMessenger|KAKAOTALK|TikTok|musical_ly|BytedanceWebview|Snapchat|Pinterest|LinkedInApp|GSA\//i.test(UA) ||
+        (isAndroid && /; wv\)/.test(UA)) ||                   // หน้าต่างเว็บที่ฝังในแอป Android
+        (isIOS && !standalone && !/Safari\//.test(UA));       // หน้าต่างเว็บที่ฝังในแอป iOS
+      var browser = /SamsungBrowser/i.test(UA) ? 'Samsung Internet'
+        : /EdgA|EdgiOS|Edg\//.test(UA) ? 'Edge'
+        : /Firefox|FxiOS/.test(UA) ? 'Firefox'
+        : /CriOS/.test(UA) ? 'Chrome'
+        : isIOS ? 'Safari'
+        : /Chrome\//.test(UA) ? 'Chrome' : 'เบราว์เซอร์';
+      var device = isIOS ? (/iPhone|iPod/.test(UA) ? 'iPhone' : 'iPad') : 'เครื่อง';
+      return { isIOS: isIOS, isAndroid: isAndroid, line: line, inApp: inApp, browser: browser, device: device };
+    })();
+
+    function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+    function isDeniedName(name) { return name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError'; }
+
+    // หน้าเว็บที่ครอบเราอยู่ (เช่น Apps Script) อนุญาตกล้องหรือไม่: 'allowed' | 'blocked' | 'unknown' (Safari/Firefox ตรวจไม่ได้)
+    function cameraPolicy() {
+      try {
+        var p = document.permissionsPolicy || document.featurePolicy;
+        if (p && typeof p.allowsFeature === 'function') return p.allowsFeature('camera') ? 'allowed' : 'blocked';
+      } catch (e) {}
+      return 'unknown';
+    }
+    function cameraPermission() {
+      try {
+        if (!navigator.permissions || !navigator.permissions.query) return Promise.resolve('unknown');
+        return navigator.permissions.query({ name: 'camera' })
+          .then(function (s) { return s.state; }, function () { return 'unknown'; });
+      } catch (e) { return Promise.resolve('unknown'); }
+    }
+
+    // ขอสตรีมกล้อง: บังคับกล้องหลังก่อน แล้วผ่อนเงื่อนไขลงจนถึง "กล้องตัวไหนก็ได้"
+    async function acquireStream() {
+      var savedId = store.get('camId');
+      var hd = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+      var tries = [];
+      if (savedId) tries.push({ video: Object.assign({ deviceId: { exact: savedId } }, hd), saved: true });
+      tries.push({ video: Object.assign({ facingMode: { exact: 'environment' } }, hd) });
+      tries.push({ video: Object.assign({ facingMode: { ideal: 'environment' } }, hd) });
+      tries.push({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      tries.push({ video: { facingMode: { ideal: 'environment' } } });
+      tries.push({ video: true });
+
+      var lastErr = null, busyRetried = false;
+      for (var i = 0; i < tries.length; i++) {
+        try {
+          var stream = await navigator.mediaDevices.getUserMedia({ video: tries[i].video, audio: false });
+          return { stream: stream };
+        } catch (err) {
+          lastErr = err;
+          var name = err && err.name;
+          if (tries[i].saved) store.del('camId'); // กล้องที่เคยเลือกไว้ใช้ไม่ได้แล้ว
+          if (isDeniedName(name)) break;          // ถูกปฏิเสธสิทธิ์ ลองต่อก็ไม่มีประโยชน์
+          // กล้องอาจยังไม่ถูกปล่อยจากรอบก่อน (พบบ่อยใน Android ตอนสลับหน้าเร็ว ๆ) รอแล้วลองซ้ำครั้งเดียว
+          if (!busyRetried && (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError')) {
+            busyRetried = true;
+            i--;
+            await wait(700);
+          }
+        }
+      }
+      return { error: lastErr };
+    }
+
+    var Scanner = {
+      video: $('video'), cam: $('cam'), guide: $('guide'),
+      canvas: document.createElement('canvas'), ctx: null,
+      stream: null, track: null, runId: 0, timer: 0,
+      want: false, opening: false, failType: '', endedRestarts: 0,
+      running: false, paused: false, frame: 0, engineTriedAt: 0,
+      lastCode: '', lastAt: 0, hits: 0, ignoreCode: '', ignoreUntil: 0,
+      cameras: [], currentId: '', torchOn: false,
+
+      // เปิดกล้อง (หรือเปิดใหม่ เช่น ตอนสลับกล้อง/กดลองอีกครั้ง)
+      start: function () {
+        this.want = true;
+        this.failType = '';
+        this.endedRestarts = 0;
+        this.clearError();
+        this.release();
+        this.open();
+      },
+
+      // ปิดกล้อง (ออกจากหน้าสแกน พับจอ สลับแอป)
+      stop: function () {
+        this.want = false;
+        this.release();
+      },
+
+      release: function () {
+        this.runId++;
+        this.running = false;
+        clearTimeout(this.timer);
+        if (this.stream) stopStream(this.stream);
+        this.stream = null; this.track = null; this.torchOn = false;
+        try { this.video.srcObject = null; } catch (e) {}
+        $('btn-torch').hidden = true; $('zoom-wrap').hidden = true; $('btn-switch').hidden = true;
+      },
+
+      open: async function () {
+        if (this.opening) return; // มีคำขอค้างอยู่แล้ว ผลของคำขอนั้นจะถูกใช้ต่อเอง
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          this.fail({ type: window.isSecureContext === false ? 'insecure' : 'unsupported', detail: 'navigator.mediaDevices ไม่มีในเบราว์เซอร์นี้' });
+          return;
+        }
+        var policy = cameraPolicy();
+        if (policy === 'blocked') {
+          this.fail({ type: 'policy', detail: 'Permissions policy: camera is not allowed in this document' });
+          return;
+        }
+
+        var self = this;
+        this.opening = true;
+        this.setPill('กำลังเปิดกล้อง…');
+        var slow = setTimeout(function () {
+          if (self.opening) self.setPill('รอการอนุญาตใช้กล้อง… ถ้าไม่มีหน้าต่างถาม ให้ถ่ายรูปบาร์โค้ดแทน');
+        }, 8000);
+        var t0 = Date.now(), res;
+        try { res = await acquireStream(); }
+        catch (e) { res = { error: e }; }
+        clearTimeout(slow);
+        this.opening = false;
+
+        if (!this.want || this.stream) { if (res.stream) stopStream(res.stream); return; }
+        if (!res.stream) {
+          var ms = Date.now() - t0;
+          var permission = await cameraPermission();
+          if (!this.want || this.stream || this.opening) return;
+          this.fail(classifyCamError(res.error, policy, permission, ms));
+          return;
+        }
+        this.attach(res.stream);
+      },
+
+      attach: async function (stream) {
+        var self = this;
+        var run = ++this.runId;
+        this.stream = stream;
+        this.track = stream.getVideoTracks()[0] || null;
+        if (this.track && this.track.addEventListener) {
+          this.track.addEventListener('ended', function () { self.onEnded(run); });
+        }
+        this.video.muted = true;               // iOS เล่นวิดีโออัตโนมัติได้เฉพาะเมื่อปิดเสียงและเล่นในหน้า
+        this.video.setAttribute('playsinline', '');
+        this.video.srcObject = stream;
+        try { await this.video.play(); } catch (e) {}
+        if (run !== this.runId) return;
+
+        this.setupTrack();
+        this.listCameras();
+        this.running = true;
+        this.paused = state.awaiting;
+        this.cam.classList.toggle('is-paused', this.paused);
+
+        var kind = await Engine.ready();
+        if (run !== this.runId) return;
+        this.engineTriedAt = Date.now();
+        if (!kind) this.setPill('โหลดตัวอ่านบาร์โค้ดไม่สำเร็จ กำลังลองใหม่…');
+        else this.setPill(this.paused ? 'หยุดอ่านชั่วคราว' : PILL_AIM);
+        this.tick(run);
+      },
+
+      // กล้องถูกแอปอื่นแย่งไปหรือระบบปิดกล้องกลางคัน: เปิดใหม่ให้เองไม่เกิน 2 ครั้ง
+      onEnded: function (run) {
+        if (run !== this.runId || !this.want) return;
+        var self = this;
+        this.release();
+        if (this.endedRestarts++ >= 2) { this.fail({ type: 'busy', detail: 'video track ended' }); return; }
+        this.setPill('กำลังเปิดกล้องใหม่…');
+        setTimeout(function () { if (self.want && !self.stream) self.open(); }, 800);
+      },
+
+      fail: function (info) {
+        this.release();
+        this.failType = info.type;
+        this.cam.classList.add('has-error');
+        $('scan-hint').hidden = true;
+        var el = $('cam-error');
+        el.innerHTML = camErrorHtml(info);
+        el.hidden = false;
+      },
+
+      clearError: function () {
+        this.cam.classList.remove('has-error');
+        $('cam-error').hidden = true;
+        $('scan-hint').hidden = false;
+      },
+
+      setPill: function (text) { $('cam-pill').textContent = text; },
+
+      setPaused: function (paused, text) {
+        this.paused = paused;
+        this.cam.classList.toggle('is-paused', paused);
+        if (this.running) this.setPill(text || (paused ? 'หยุดอ่านชั่วคราว' : PILL_AIM));
+      },
+
+      // อ่านต่อ โดยไม่อ่านบาร์โค้ดที่เพิ่งสแกนซ้ำ จนกว่าจะเลื่อนกล้องออกจากบาร์โค้ดนั้น
+      resume: function () {
+        this.ignoreUntil = Date.now() + 2500;
+        this.lastCode = ''; this.hits = 0;
+        this.setPaused(false);
+      },
+
+      setupTrack: function () {
+        var track = this.track, caps = {}, settings = {};
+        if (!track) return;
+        try { if (track.getCapabilities) caps = track.getCapabilities() || {}; } catch (e) {}
+        try { if (track.getSettings) settings = track.getSettings() || {}; } catch (e) {}
+        // กล้องหน้า: กลับภาพซ้ายขวาให้เหมือนกระจก (ไม่กระทบการถอดรหัส)
+        this.video.style.transform = settings.facingMode === 'user' ? 'scaleX(-1)' : '';
+        this.currentId = settings.deviceId || '';
+
+        if (caps.focusMode && caps.focusMode.indexOf && caps.focusMode.indexOf('continuous') !== -1) {
+          applyAdvanced(track, { focusMode: 'continuous' });
+        }
+        // ซูม: เริ่มที่ 2 เท่า ถือเครื่องห่างขึ้นได้ กล้องจึงโฟกัสติด (แก้อาการเบลอระยะใกล้ของ iPhone รุ่นใหม่และแท็บเล็ต)
+        var zoomWrap = $('zoom-wrap'), zoom = $('zoom');
+        if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+          var max = Math.min(caps.zoom.max, 8);
+          var saved = parseFloat(store.get('zoom'));
+          var value = Math.min(max, Math.max(caps.zoom.min, isFinite(saved) ? saved : 2));
+          zoom.min = caps.zoom.min; zoom.max = max; zoom.step = caps.zoom.step || 0.1; zoom.value = value;
+          zoomWrap.hidden = false;
+          applyAdvanced(track, { zoom: value });
+        } else {
+          zoomWrap.hidden = true;
+        }
+        var torch = $('btn-torch');
+        torch.hidden = !caps.torch;
+        torch.setAttribute('aria-pressed', 'false');
+      },
+
+      // รายชื่อกล้อง เรียงกล้องหลังไว้ก่อน กล้องหน้าไว้ท้าย (ใช้กับปุ่มสลับกล้อง)
+      listCameras: async function () {
+        var front = /front|user|selfie|หน้า/i;
+        try {
+          var devices = await navigator.mediaDevices.enumerateDevices();
+          var cams = devices.filter(function (d) { return d.kind === 'videoinput' && d.deviceId; });
+          var backs = cams.filter(function (d) { return !front.test(d.label || ''); });
+          var fronts = cams.filter(function (d) { return front.test(d.label || ''); });
+          this.cameras = backs.concat(fronts);
+        } catch (e) { this.cameras = []; }
+        if (this.stream) $('btn-switch').hidden = this.cameras.length < 2;
+      },
+
+      switchCamera: function () {
+        if (this.cameras.length < 2) return;
+        var idx = -1;
+        for (var i = 0; i < this.cameras.length; i++) if (this.cameras[i].deviceId === this.currentId) idx = i;
+        var next = this.cameras[(idx + 1) % this.cameras.length];
+        store.set('camId', next.deviceId);
+        if (next.label) toast(next.label);
+        this.start();
+      },
+
+      tick: async function (run) {
+        if (run !== this.runId || !this.running) return;
+        var self = this;
+        var delay = 90;
+        if (!Engine.kind) {
+          // ยังไม่มีตัวถอดรหัส (เช่น เน็ตหลุดตอนโหลด) ลองใหม่ทุก 5 วินาที
+          if (Date.now() - this.engineTriedAt > 5000) {
+            this.engineTriedAt = Date.now();
+            var kind = await Engine.ready();
+            if (run !== this.runId) return;
+            if (kind) this.setPill(this.paused ? 'หยุดอ่านชั่วคราว' : PILL_AIM);
+          }
+          delay = 400;
+        } else if (!this.paused && !document.hidden && this.video.readyState >= 2 && this.video.videoWidth) {
+          try {
+            var text = await this.readFrame();
+            if (run !== this.runId) return;
+            if (text) this.onRead(text);
+          } catch (e) {}
+          delay = Engine.kind === 'native' ? 60 : 90;
+        }
+        this.timer = setTimeout(function () { self.tick(run); }, delay);
+      },
+
+      // ตัดเฉพาะพื้นที่ในกรอบเล็งที่ "ความละเอียดจริงของกล้อง" แล้วส่งให้ตัวถอดรหัส
+      readFrame: function () {
+        var v = this.video, vw = v.videoWidth, vh = v.videoHeight;
+        var box = this.cam.getBoundingClientRect();
+        var g = this.guide.getBoundingClientRect();
+        if (!box.width || !box.height || !g.width) return Promise.resolve('');
+        var scale = Math.max(box.width / vw, box.height / vh); // อัตราย่อ/ขยายของ object-fit: cover
+        // ปัดเป็นพิกเซลเต็ม เพื่อคัดลอกภาพแบบ 1:1 ไม่ให้เส้นบาร์โค้ดเบลอจากการย่อขยาย
+        var sw = Math.max(1, Math.round(Math.min(vw, g.width / scale * 1.06)));
+        var sh = Math.max(1, Math.round(Math.min(vh, g.height / scale * 1.06)));
+        var sx = Math.floor((vw - sw) / 2), sy = Math.floor((vh - sh) / 2);
+        var k = Math.min(1, MAX_DECODE_WIDTH / sw);
+        var cw = k === 1 ? sw : Math.round(sw * k), ch = k === 1 ? sh : Math.max(1, Math.round(sh * k));
+        var c = this.canvas;
+        if (c.width !== cw || c.height !== ch || !this.ctx) {
+          c.width = cw; c.height = ch;
+          this.ctx = c.getContext('2d', { willReadFrequently: true });
+        }
+        this.ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cw, ch);
+        // ส่วนใหญ่ใช้โหมดเร็ว และแทรกโหมดละเอียด 1 ใน 5 เฟรม สำหรับบาร์โค้ดที่เล็ก/ซีด
+        var n = this.frame++;
+        return Engine.decode(c, this.ctx, n % 5 === 4, n);
+      },
+
+      onRead: function (raw) {
+        var code = String(raw).trim();
+        if (!code || this.paused) return;
+        var now = Date.now();
+        if (code === this.ignoreCode) {
+          if (now < this.ignoreUntil) { this.ignoreUntil = now + 2500; return; }
+          this.ignoreCode = '';
+        }
+        if (code === this.lastCode && now - this.lastAt < 1500) this.hits++;
+        else { this.lastCode = code; this.hits = 1; }
+        this.lastAt = now;
+        if (this.hits < CONFIRM_READS) return;
+        this.lastCode = ''; this.hits = 0;
+        this.ignoreCode = code;
+        beep();
+        lookup(code);
+      }
+    };
+
+    function stopStream(stream) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    }
+    function applyAdvanced(track, setting) {
+      try {
+        var p = track.applyConstraints({ advanced: [setting] });
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+    }
+
+    /* จำแนกสาเหตุที่เปิดกล้องไม่ได้ จากชื่อ/ข้อความของข้อผิดพลาด + สิทธิ์ + เวลาที่ใช้ */
+    function classifyCamError(err, policy, permission, ms) {
+      var name = (err && err.name) || '';
+      var msg = (err && err.message) || '';
+      var info = { type: 'unknown', detail: name ? name + (msg ? ': ' + msg : '') : String(err || '') };
+      if (isDeniedName(name)) {
+        // ใน Apps Script บน iPhone/iPad ตรวจ policy ล่วงหน้าไม่ได้: ถูกปฏิเสธทันทีโดยไม่มีหน้าต่างถาม = Google บล็อก
+        if (hasGAS && policy !== 'allowed' && ms < 600) info.type = 'policy';
+        else if (/system/i.test(msg)) info.type = 'system';        // Chrome: "Permission denied by system"
+        else if (/dismiss/i.test(msg)) info.type = 'dismissed';    // ปิดหน้าต่างขออนุญาตโดยไม่เลือก
+        else if (ENV.inApp && permission !== 'denied') info.type = 'inapp';
+        else info.type = 'denied';
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
+        info.type = 'notfound';
+      } else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+        info.type = 'busy';
+      } else if (window.isSecureContext === false) {
+        info.type = 'insecure';
+      }
+      return info;
+    }
+
+    function pageUrl() {
+      if (hasGAS) return SCANNER_URL;
+      try { return /^https?:/.test(location.protocol) ? location.href.split('#')[0] : ''; } catch (e) { return ''; }
+    }
+    // ลิงก์สำหรับหลุดออกจากหน้าต่างเว็บในแอป: LINE ใช้ openExternalBrowser=1, Android อื่น ๆ ใช้ intent เปิด Chrome
+    function externalHref(url) {
+      if (!url) return '';
+      if (ENV.line) return url + (url.indexOf('?') === -1 ? '?' : '&') + 'openExternalBrowser=1';
+      if (ENV.isAndroid) {
+        return 'intent://' + url.replace(/^https?:\/\//, '') +
+          '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+      }
+      return '';
+    }
+
+    function camErrorHtml(info) {
+      var type = info.type, url = pageUrl();
+      var site = hasGAS ? 'script.google.com' : location.hostname;
+      var title = 'เปิดกล้องไม่ได้', lines = [], steps = [], actions = [];
+      var retry = function (primary) {
+        return '<button type="button" class="btn ' + (primary ? 'btn-primary' : 'btn-soft') + '" data-act="retry-cam">ลองเปิดกล้องอีกครั้ง</button>';
+      };
+      var photo = function (primary) {
+        return '<label for="photo" class="btn ' + (primary ? 'btn-primary' : 'btn-soft') + '">ถ่ายรูปบาร์โค้ดด้วยกล้องหลังแทน</label>';
+      };
+      var link = function (href, text, primary) {
+        return '<a class="btn ' + (primary ? 'btn-primary' : 'btn-soft') + '" href="' + esc(href) + '" target="_top">' + esc(text) + '</a>';
+      };
+      var copy = function () {
+        return url ? '<button type="button" class="btn btn-soft" data-act="copy-link" data-url="' + esc(url) + '">คัดลอกลิงก์ไปเปิดเอง</button>' : '';
+      };
+      var goodBrowser = ENV.isIOS ? 'Safari' : 'Chrome';
+
+      if (type === 'policy') {
+        if (hasGAS) {
+          title = 'หน้านี้สแกนด้วยกล้องสดไม่ได้';
+          lines.push('Google ปิดการใช้กล้องสดในหน้าเว็บที่เปิดจาก script.google.com แล้ว ไม่ใช่ปัญหาของเครื่องหรือการตั้งค่า');
+          if (SCANNER_URL) {
+            lines.push('ใช้หน้าสแกนชุดใหม่ซึ่งเปิดกล้องหลังได้ หรือถ่ายรูปบาร์โค้ดแทน');
+            actions.push(link(SCANNER_URL, 'เปิดหน้าสแกนด้วยกล้องสด', true), photo(false));
+          } else {
+            lines.push('ระหว่างนี้ใช้การถ่ายรูปบาร์โค้ดแทน ได้ผลเหมือนกัน');
+            actions.push(photo(true));
+          }
+        } else {
+          title = 'หน้านี้ถูกเปิดอยู่ภายในเว็บอื่น';
+          lines.push('เว็บที่ครอบหน้านี้ไม่อนุญาตให้ใช้กล้อง ให้เปิดลิงก์ของหน้านี้โดยตรง');
+          if (url) actions.push(link(url, 'เปิดหน้านี้โดยตรง', true));
+          actions.push(photo(!url));
+        }
+      } else if (type === 'system') {
+        title = 'เครื่องยังไม่อนุญาตให้ ' + ENV.browser + ' ใช้กล้อง';
+        if (ENV.isIOS) steps.push('เปิดแอป การตั้งค่า ของ ' + ENV.device + ' → เลื่อนหา ' + ENV.browser + ' → เปิด กล้อง');
+        else if (ENV.isAndroid) steps.push('เปิด การตั้งค่า ของเครื่อง → แอปพลิเคชัน → ' + ENV.browser + ' → สิทธิ์ → กล้อง → อนุญาตขณะใช้แอปเท่านั้น');
+        else steps.push('เปิดการตั้งค่าความเป็นส่วนตัวของเครื่อง แล้วอนุญาตให้ ' + ENV.browser + ' ใช้กล้อง');
+        steps.push('กลับมาที่หน้านี้ แล้วกด ลองเปิดกล้องอีกครั้ง');
+        actions.push(retry(true), photo(false));
+      } else if (type === 'dismissed') {
+        title = 'ยังไม่ได้กดอนุญาตให้ใช้กล้อง';
+        lines.push('กดปุ่มด้านล่าง แล้วเลือก อนุญาต (Allow) เมื่อมีหน้าต่างถาม');
+        actions.push(retry(true), photo(false));
+      } else if (type === 'inapp') {
+        title = 'แอปที่เปิดลิงก์นี้ไม่ให้ใช้กล้อง';
+        lines.push('ลิงก์นี้เปิดอยู่ในหน้าต่างของแอปอื่น (เช่น LINE, Facebook) ให้เปิดด้วย ' + goodBrowser + ' แทน');
+        var ext = externalHref(url);
+        if (ext) actions.push(link(ext, ENV.line ? 'เปิดด้วยเบราว์เซอร์' : 'เปิดด้วย Chrome', true));
+        else steps.push('แตะปุ่ม ⋯ หรือปุ่มแชร์ของแอป แล้วเลือก เปิดใน ' + goodBrowser + ' (Open in browser)');
+        actions.push(copy(), photo(!ext));
+        if (url) lines.push('<span class="cam-url">' + esc(url) + '</span>');
+      } else if (type === 'denied') {
+        title = 'เบราว์เซอร์บล็อกกล้องของเว็บนี้ไว้';
+        if (ENV.isIOS && ENV.browser === 'Safari') {
+          steps.push('แตะปุ่ม aA (หรือ ก ก) ที่แถบที่อยู่เว็บ → การตั้งค่าเว็บไซต์ → กล้อง → อนุญาต');
+          steps.push('ถ้ายังไม่ได้: แอป การตั้งค่า ของ ' + ENV.device + ' → Safari → กล้อง → ถาม หรือ อนุญาต');
+        } else if (ENV.isIOS) {
+          steps.push('เปิดแอป การตั้งค่า ของ ' + ENV.device + ' → ' + ENV.browser + ' → เปิด กล้อง');
+        } else if (ENV.browser === 'Samsung Internet') {
+          steps.push('แตะ ≡ มุมขวาล่าง → การตั้งค่า → เว็บไซต์และการดาวน์โหลด → การอนุญาตของเว็บไซต์ → กล้อง');
+          steps.push('แตะ ' + site + ' แล้วเลือก อนุญาต (หรือลบออกจากรายการ)');
+        } else if (ENV.isAndroid) {
+          steps.push('แตะไอคอนด้านซ้ายของที่อยู่เว็บ (รูปแม่กุญแจหรือแถบปรับ) → สิทธิ์ → เปิด กล้อง');
+          steps.push('ถ้าไม่เห็น: ⋮ → การตั้งค่า → การตั้งค่าเว็บไซต์ → กล้อง → แตะ ' + site + ' ในรายการที่บล็อก → อนุญาต');
+        } else {
+          steps.push('คลิกไอคอนด้านซ้ายของที่อยู่เว็บ → อนุญาต กล้อง แล้วโหลดหน้าใหม่');
+        }
+        steps.push('กลับมากด ลองเปิดกล้องอีกครั้ง');
+        actions.push(retry(true), photo(false));
+      } else if (type === 'notfound') {
+        title = 'ไม่พบกล้องที่ใช้งานได้ในอุปกรณ์นี้';
+        actions.push(photo(true), retry(false));
+      } else if (type === 'busy') {
+        title = 'กล้องกำลังถูกใช้โดยแอปอื่น';
+        lines.push('ปิดแอปกล้อง แอปวิดีโอคอล หรือแท็บอื่นที่เปิดกล้องค้างไว้ แล้วลองอีกครั้ง ถ้ายังไม่ได้ให้ปิดเบราว์เซอร์แล้วเปิดใหม่');
+        actions.push(retry(true), photo(false));
+      } else if (type === 'unsupported') {
+        title = 'เบราว์เซอร์นี้เปิดกล้องสดไม่ได้';
+        lines.push('เปิดหน้านี้ด้วย ' + goodBrowser + ' รุ่นล่าสุด หรือถ่ายรูปบาร์โค้ดแทน');
+        var ext2 = externalHref(url);
+        if (ext2) actions.push(link(ext2, ENV.line ? 'เปิดด้วยเบราว์เซอร์' : 'เปิดด้วย Chrome', false));
+        actions.push(copy(), photo(true));
+      } else if (type === 'insecure') {
+        title = 'ต้องเปิดหน้านี้ผ่านลิงก์ https://';
+        lines.push('เบราว์เซอร์อนุญาตให้ใช้กล้องเฉพาะหน้าเว็บที่ปลอดภัย (https) เท่านั้น');
+        actions.push(photo(true));
+      } else {
+        actions.push(retry(true), photo(false));
+      }
+
+      return '<h2>' + esc(title) + '</h2>' +
+        lines.map(function (l) { return '<p>' + (l.indexOf('<span') === 0 ? l : esc(l)) + '</p>'; }).join('') +
+        (steps.length ? '<ol>' + steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' : '') +
+        '<div class="cam-actions">' + actions.join('') + '</div>' +
+        '<p>หรือพิมพ์เลขทะเบียนในช่อง "พิมพ์เลขทะเบียนเอง"</p>' +
+        (info.detail ? '<p class="cam-tech">รายละเอียด: ' + esc(info.detail) + ' · ' + esc(ENV.browser) + (ENV.inApp ? ' (ในแอป)' : '') + '</p>' : '');
+    }
+
+    function copyText(text) {
+      var legacy = function () {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { ta.setSelectionRange(0, text.length); } catch (e) {}
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        return ok;
+      };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacy(); });
+        }
+      } catch (e) {}
+      return Promise.resolve(legacy());
+    }
+
+    $('btn-switch').addEventListener('click', function () { Scanner.switchCamera(); });
+    $('btn-torch').addEventListener('click', function () {
+      if (!Scanner.track) return;
+      Scanner.torchOn = !Scanner.torchOn;
+      applyAdvanced(Scanner.track, { torch: Scanner.torchOn });
+      this.setAttribute('aria-pressed', String(Scanner.torchOn));
+    });
+    $('zoom').addEventListener('input', function () {
+      if (!Scanner.track) return;
+      applyAdvanced(Scanner.track, { zoom: parseFloat(this.value) });
+      store.set('zoom', this.value);
+    });
+    $('cam-error').addEventListener('click', function (e) {
+      var el = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!el) return;
+      var act = el.getAttribute('data-act');
+      if (act === 'retry-cam') {
+        Scanner.start();
+      } else if (act === 'copy-link') {
+        copyText(el.getAttribute('data-url') || '').then(function (ok) {
+          if (ok) toast('คัดลอกลิงก์แล้ว นำไปวางในแถบที่อยู่ของ ' + (ENV.isIOS ? 'Safari' : 'Chrome'), 'ok');
+          else toast('คัดลอกไม่ได้ กดค้างที่ลิงก์เพื่อคัดลอกเอง', 'err');
+        });
+      }
+    });
+
+    // พับจอ/สลับแอป: ปิดกล้องเพื่อประหยัดแบตเตอรี่ กลับมาแล้วเปิดใหม่
+    // (ถ้าเปิดไม่ได้เพราะสาเหตุที่แก้จากการตั้งค่าเครื่องได้ กลับมาแล้วจะลองให้อีกรอบอัตโนมัติ)
+    var AUTO_RETRY = { '': true, denied: true, system: true, busy: true, unknown: true };
+    document.addEventListener('visibilitychange', function () {
+      if (state.view !== 'scan') return;
+      if (document.hidden) Scanner.stop();
+      else if (AUTO_RETRY[Scanner.failType]) Scanner.start();
+    });
+    window.addEventListener('pagehide', function () { Scanner.stop(); });
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted && state.view === 'scan' && AUTO_RETRY[Scanner.failType]) Scanner.start();
+    });
+
+    /* ================= ถ่ายรูปแทนการสแกนสด ================= */
+    function loadImage(file) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
+        img.src = url;
+      });
+    }
+    async function decodePhoto(file) {
+      var kind = await Engine.ready();
+      if (!kind) throw new Error('noengine');
+      var img = await loadImage(file);
+      var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+      var c = document.createElement('canvas');
+      var ctx = c.getContext('2d', { willReadFrequently: true });
+      // ลองที่ 1600 px ก่อน (เร็ว) ถ้าไม่เจอและรูปใหญ่กว่านั้น ลองที่ 2560 px สำหรับบาร์โค้ดเล็กในรูปใหญ่
+      var sizes = Math.max(w0, h0) > 1800 ? [1600, 2560] : [1600];
+      for (var s = 0; s < sizes.length; s++) {
+        var k = Math.min(1, sizes[s] / Math.max(w0, h0));
+        var w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+        // รอบแรกภาพตรง รอบสองหมุน 90 องศา เผื่อถ่ายบาร์โค้ดแนวตั้ง
+        for (var rot = 0; rot < 2; rot++) {
+          if (rot === 0) { c.width = w; c.height = h; ctx.drawImage(img, 0, 0, w, h); }
+          else {
+            c.width = h; c.height = w;
+            ctx.translate(h / 2, w / 2); ctx.rotate(Math.PI / 2);
+            ctx.drawImage(img, -w / 2, -h / 2, w, h);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+          }
+          for (var n = 0; n < 2; n++) {
+            var text = await Engine.decode(c, ctx, true, n);
+            if (text) return text;
+            if (Engine.kind !== 'zxing') break;
+          }
+        }
+      }
+      return '';
+    }
+    $('photo').addEventListener('change', async function () {
+      var file = this.files && this.files[0];
+      this.value = '';
+      if (!file) return;
+      unlockAudio();
+      toast('กำลังอ่านบาร์โค้ดจากรูป…');
+      try {
+        var text = await decodePhoto(file);
+        if (text) { beep(); lookup(text); }
+        else toast('อ่านบาร์โค้ดจากรูปไม่ได้ ถ่ายให้ชัดและเต็มภาพ หรือพิมพ์เลขทะเบียน', 'err');
+      } catch (e) {
+        toast('อ่านรูปไม่สำเร็จ ลองพิมพ์เลขทะเบียนแทน', 'err');
+      }
+    });
+
+    /* ================= ค้นหา / แสดงผล / บันทึกสถานะ ================= */
+    function setResult(html) {
+      var el = $('result');
+      el.innerHTML = html;
+      if (html && el.scrollIntoView) {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+      }
+    }
+    function renderIdle() {
+      $('result').innerHTML = '<div class="card result-note"><p>สแกนบาร์โค้ดบนตัวสินทรัพย์ ข้อมูลจะขึ้นตรงนี้ให้เลือกสถานะ</p></div>';
+    }
+    function renderNote(kind, title, text, action) {
+      setResult('<div class="card result-note' + (kind === 'err' ? ' note-err' : '') + '">' +
+        '<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p>' + (action || '') + '</div>');
+    }
+
+    function renderAsset() {
+      var cur = state.current;
+      if (!cur) return;
+      var a = cur.asset;
+      var no = esc(a.assetNumber) + (a.subNumber !== '' && a.subNumber !== undefined && a.subNumber !== null ? '-' + esc(a.subNumber) : '');
+      var meta = [];
+      // บาร์โค้ดมีข้อมูลมากกว่าเลขทะเบียน (เช่น มีเลขนำหน้า) ให้แสดงไว้เพื่อตรวจทานได้
+      var plain = function (v) { return String(v).replace(/[^0-9A-Za-z]/g, '').replace(/^0+/, ''); };
+      if (plain(cur.code) !== plain(a.assetNumber)) meta.push('<p class="asset-meta">รหัสที่อ่านได้: ' + esc(cur.code) + '</p>');
+      if (a.location) meta.push('<p class="asset-meta">ที่ตั้ง: ' + esc(a.location) + '</p>');
+      var bm = [a.brand, a.model].filter(Boolean).join(' ');
+      if (bm) meta.push('<p class="asset-meta">ยี่ห้อ/รุ่น: ' + esc(bm) + '</p>');
+
+      var body = '';
+      if (cur.mode === 'pick' || cur.mode === 'edit') {
+        body = '<div class="status-pick" role="group" aria-label="เลือกสถานะ">' +
+          '<p class="label">' + (cur.mode === 'edit' ? 'เลือกสถานะใหม่' : 'แตะสถานะเพื่อบันทึก') + '</p>' +
+          STATUSES.map(function (s) {
+            return '<button type="button" class="status-btn ' + s.cls + '" data-status="' + esc(s.value) + '">' + esc(s.value) + '</button>';
+          }).join('') + '</div>' +
+          '<div class="asset-actions"><span></span><button type="button" class="btn-ghost" data-act="next">ข้ามรายการนี้</button></div>';
+      } else if (cur.mode === 'saved') {
+        body = '<div class="saved-line"><span class="badge ' + statusClass(a.status) + '">บันทึกแล้ว: ' + esc(a.status) + '</span>' +
+          '<p>สแกนรายการถัดไปได้เลย</p></div>' +
+          '<div class="asset-actions"><span></span><button type="button" class="btn-ghost" data-act="edit">เลือกผิด แก้ไขสถานะ</button></div>';
+      } else {
+        body = '<div class="saved-line"><span class="badge ' + statusClass(a.status) + '">ตรวจนับแล้ว: ' + esc(a.status) + '</span>' +
+          '<p>รายการนี้ถูกตรวจนับไปแล้ว สแกนรายการถัดไปได้เลย</p></div>';
+      }
+
+      var rows = FIELDS.map(function (f) {
+        return '<dt>' + esc(f[1]) + '</dt><dd>' + (a[f[0]] === '' || a[f[0]] === undefined || a[f[0]] === null ? '–' : esc(a[f[0]])) + '</dd>';
+      }).join('');
+
+      setResult('<article class="card asset">' +
+        '<span class="tag-no">ทะเบียน ' + no + '</span>' +
+        '<h2>' + esc(a.description || 'ไม่มีคำอธิบาย') + '</h2>' + meta.join('') + body +
+        '<details class="more"><summary>รายละเอียดทั้งหมด</summary><dl>' + rows + '</dl></details>' +
+        '</article>');
+    }
+
+    async function lookup(rawCode) {
+      var code = String(rawCode || '').trim();
+      if (!code) return;
+      var seq = ++state.lookupSeq;
+      state.current = null;
+      state.awaiting = true;
+      Scanner.setPaused(true, 'กำลังค้นหา…');
+      setResult('<div class="card result-note"><p class="loading-row">กำลังค้นหา ' + esc(code) + '</p></div>');
+
+      var r;
+      try { r = await server('findAssetByBarcode', code); }
+      catch (err) {
+        if (seq !== state.lookupSeq) return;
+        state.awaiting = false;
+        renderNote('err', 'ค้นหาไม่สำเร็จ', errText(err),
+          '<button type="button" class="btn btn-soft" data-act="retry" data-code="' + esc(code) + '">ลองอีกครั้ง</button>');
+        Scanner.resume();
+        return;
+      }
+      if (seq !== state.lookupSeq) return;
+
+      if (!r || !r.found) {
+        state.awaiting = false;
+        // hints = คำใบ้จากเซิร์ฟเวอร์ว่าทำไมหาไม่เจอ (เลขอยู่คอลัมน์อื่น, หน้าตาทะเบียนในชีต ฯลฯ)
+        var hints = (r && r.hints) || [];
+        renderNote('err', 'ไม่พบสินทรัพย์นี้', (r && r.message) || ('ไม่พบข้อมูลสินทรัพย์สำหรับรหัส: ' + code),
+          hints.map(function (h) { return '<p class="note-hint">' + esc(h) + '</p>'; }).join(''));
+        Scanner.resume();
+        return;
+      }
+      state.current = { code: code, asset: r.asset, mode: r.alreadyChecked ? 'checked' : 'pick' };
+      renderAsset();
+      if (r.alreadyChecked) { state.awaiting = false; Scanner.resume(); }
+      else Scanner.setPaused(true, 'เลือกสถานะของรายการนี้');
+    }
+
+    async function saveStatus(status, btn) {
+      var cur = state.current;
+      if (!cur || state.saving) return;
+      state.saving = true;
+      var buttons = $('result').querySelectorAll('.status-btn');
+      for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+      btn.classList.add('is-busy');
+
+      var r = null, failed = '';
+      try { r = await server('updateAssetStatus', cur.code, status, cur.mode === 'edit'); }
+      catch (err) { failed = errText(err); }
+      state.saving = false;
+      if (state.current !== cur) return;
+
+      if (r && r.success) {
+        cur.mode = 'saved';
+        cur.asset.status = status;
+        renderAsset();
+        toast('บันทึกแล้ว: ' + status, 'ok');
+        state.dashAt = 0; // เปิดแดชบอร์ดครั้งถัดไปให้ดึงข้อมูลใหม่
+        if (r.unit === state.unit || r.unit === undefined) {
+          if (r.counts) setCounts(r.counts); else refreshCounts(true);
+        }
+        state.awaiting = false;
+        Scanner.resume();
+      } else if (r && r.alreadyChecked) {
+        cur.mode = 'checked';
+        cur.asset.status = r.currentStatus;
+        renderAsset();
+        toast(r.message, 'err');
+        state.awaiting = false;
+        Scanner.resume();
+      } else {
+        renderAsset(); // คืนปุ่มให้กดใหม่ได้
+        toast(failed || (r && r.message) || 'บันทึกไม่สำเร็จ ลองอีกครั้ง', 'err');
+      }
+    }
+
+    $('result').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('button') : null;
+      if (!btn) return;
+      var status = btn.getAttribute('data-status');
+      var act = btn.getAttribute('data-act');
+      if (status) { saveStatus(status, btn); return; }
+      if (act === 'next') {
+        state.current = null; state.awaiting = false;
+        renderIdle();
+        Scanner.resume();
+      } else if (act === 'edit' && state.current) {
+        state.current.mode = 'edit';
+        state.awaiting = true;
+        Scanner.setPaused(true, 'เลือกสถานะของรายการนี้');
+        renderAsset();
+      } else if (act === 'retry') {
+        lookup(btn.getAttribute('data-code'));
+      }
+    });
+
+    $('manual-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = $('manual-code');
+      var code = input.value.trim();
+      if (!code) { input.focus(); return; }
+      input.value = '';
+      input.blur();
+      lookup(code);
+    });
+
+    /* ================= รายงาน ================= */
+    $('report-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var q = $('costCenter').value.trim();
+      if (!q) return;
+      var btn = $('btn-search');
+      setBusy(btn, true);
+      try {
+        state.report = await server('searchAssets', q);
+        state.reportQuery = q;
+        state.reportFilter = 'all';
+        renderReport();
+      } catch (err) {
+        toast(errText(err), 'err');
+      } finally {
+        setBusy(btn, false);
+      }
+    });
+
+    function renderReport() {
+      var r = state.report;
+      if (!r) return;
+      $('r-total').textContent = num(r.total);
+      $('r-done').textContent = num(r.surveyed);
+      $('r-left').textContent = num(r.unsurveyed);
+      $('print-meta').textContent = 'ศูนย์ต้นทุน ' + state.reportQuery + '  พิมพ์เมื่อ ' + new Date().toLocaleString('th-TH');
+
+      var chips = $('report-body').querySelectorAll('.chip');
+      for (var i = 0; i < chips.length; i++) {
+        chips[i].setAttribute('aria-pressed', String(chips[i].getAttribute('data-filter') === state.reportFilter));
+      }
+
+      var html = '', shown = 0, data = r.data || [];
+      for (var j = 0; j < data.length; j++) {
+        var row = data[j];
+        var done = row.length > 3 ? !!row[3] : row[2] !== UNSURVEYED_LABEL;
+        if (state.reportFilter === 'done' && !done) continue;
+        if (state.reportFilter === 'left' && done) continue;
+        shown++;
+        html += '<tr><td class="num">' + (j + 1) + '</td><td class="num">' + esc(row[0]) + '</td><td>' + esc(row[1]) +
+          '</td><td><span class="badge ' + (done ? statusClass(row[2]) : 'st-none') + '">' + esc(row[2]) + '</span></td></tr>';
+      }
+      if (!shown) {
+        html = '<tr class="empty-row"><td colspan="4">' +
+          (data.length ? 'ไม่มีรายการในตัวกรองนี้' : 'ไม่พบสินทรัพย์ของศูนย์ต้นทุน ' + esc(state.reportQuery) + ' ตรวจเลขแล้วค้นหาอีกครั้ง') + '</td></tr>';
+      }
+      $('tableBody').innerHTML = html; // ใส่ทีเดียวทั้งตาราง เร็วกว่าเพิ่มทีละแถวมาก
+      $('report-body').hidden = false;
+    }
+    $('report-body').addEventListener('click', function (e) {
+      var f = e.target.getAttribute && e.target.getAttribute('data-filter');
+      if (f) { state.reportFilter = f; renderReport(); }
+    });
+    // พิมพ์ด้วย CSS (@media print) ไม่เขียนทับ body อีกแล้ว หน้าเว็บจึงไม่พังหลังพิมพ์
+    $('btn-print').addEventListener('click', function () { window.print(); });
+
+    /* ================= แดชบอร์ด ================= */
+    function money(n) {
+      return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function pctOf(part, total) { return total ? part / total * 100 : 0; }
+    function pctText(part, total) {
+      var p = pctOf(part, total);
+      return (p > 0 && p < 1 ? '<1' : String(Math.round(p))) + '%';
+    }
+
+    async function loadDash(force) {
+      if (!force && state.dash && Date.now() - state.dashAt < 30000) { renderDash(); return; }
+      var btn = $('btn-dash-refresh');
+      setBusy(btn, true);
+      if (!state.dash) {
+        $('dash-body').hidden = true;
+        $('dash-loading').innerHTML = '<p class="loading-row">กำลังโหลดข้อมูล</p>';
+        $('dash-loading').hidden = false;
+      }
+      try {
+        state.dash = await server('getDashboard');
+        state.dashAt = Date.now();
+        renderDash();
+      } catch (err) {
+        if (state.dash) toast(errText(err), 'err');
+        else $('dash-loading').innerHTML = '<h2>โหลดแดชบอร์ดไม่สำเร็จ</h2><p>' + esc(errText(err)) + '</p>';
+      } finally {
+        setBusy(btn, false);
+      }
+    }
+
+    function renderDash() {
+      var d = state.dash;
+      if (!d) return;
+      var isAll = state.dashScope === 'all';
+      var units = d.units || [];
+      var sum = d.all;
+      if (!isAll) {
+        sum = { total: 0, checked: 0, value: 0, counts: [], values: [] };
+        for (var i = 0; i < units.length; i++) if (units[i].name === state.unit) sum = units[i];
+      }
+      var total = Number(sum.total) || 0, checked = Number(sum.checked) || 0, left = total - checked;
+
+      var chips = $('dash-scope').querySelectorAll('.chip');
+      for (var c = 0; c < chips.length; c++) {
+        chips[c].setAttribute('aria-pressed', String(chips[c].getAttribute('data-scope') === state.dashScope));
+      }
+      $('d-updated').textContent = d.updatedAt ? 'ข้อมูล ณ ' + d.updatedAt + ' น.' : '';
+      $('d-scope-name').textContent = isAll ? 'ทุกหน่วยงาน (' + num(units.length) + ' หน่วยงาน)' : state.unit;
+      $('d-pct').textContent = pctText(checked, total);
+      $('d-stripes-fill').style.width = pctOf(checked, total) + '%';
+      $('d-stripes').setAttribute('aria-valuenow', String(Math.round(pctOf(checked, total))));
+      $('d-total').textContent = num(total);
+      $('d-done').textContent = num(checked);
+      $('d-left').textContent = num(left);
+      for (var t = 0; t < 3; t++) {
+        $('d-s' + t).textContent = num(Number(sum.counts[t]) || 0);
+        if (d.statuses && d.statuses[t]) $('d-s' + t + '-name').textContent = d.statuses[t];
+      }
+
+      // แถวสถานะ: 3 สถานะหลัก + "สถานะอื่น ๆ" (แสดงเมื่อมี) + ยังไม่ได้ตรวจนับ
+      var names = d.statuses || [];
+      var hasValue = Number(sum.value) > 0;
+      var items = names.map(function (name, k) {
+        return { name: name, fill: 'fill-' + Math.min(k, 2), count: Number(sum.counts[k]) || 0, value: Number(sum.values[k]) || 0 };
+      });
+      var other = Number(sum.counts[names.length]) || 0;
+      if (other) items.push({ name: 'สถานะอื่น ๆ', fill: 'fill-3', count: other, value: Number(sum.values[names.length]) || 0 });
+      var doneValue = items.reduce(function (a, it) { return a + it.value; }, 0);
+      items.push({ name: 'รอตรวจนับ', fill: 'fill-none', count: left, value: Math.max(0, (Number(sum.value) || 0) - doneValue) });
+
+      $('d-stack').innerHTML = items.map(function (it) {
+        return it.count ? '<span class="' + it.fill + '" style="width:' + pctOf(it.count, total) + '%"></span>' : '';
+      }).join('');
+      $('d-rows').innerHTML = items.map(function (it) {
+        return '<div class="srow"><div class="srow-top">' +
+          '<span class="srow-name"><i class="dot ' + it.fill + '"></i>' + esc(it.name) + '</span>' +
+          '<span class="srow-num"><b>' + num(it.count) + '</b>รายการ (' + pctText(it.count, total) + ')</span></div>' +
+          (hasValue ? '<p class="srow-sub">มูลค่าการได้มา ' + money(it.value) + ' บาท</p>' : '') + '</div>';
+      }).join('');
+      $('d-value').hidden = !hasValue;
+      $('d-value').textContent = 'มูลค่าการได้มารวม ' + money(sum.value) + ' บาท';
+
+      // ตารางรายหน่วยงาน (เฉพาะมุมมองทุกหน่วยงาน)
+      $('d-units-card').hidden = !isAll;
+      if (isAll) {
+        var sorted = units.slice().sort(function (a, b) {
+          return (b.total - b.checked) - (a.total - a.checked) || String(a.name).localeCompare(String(b.name), 'th');
+        });
+        $('d-units').innerHTML = sorted.map(function (u) {
+          var p = pctOf(u.checked, u.total);
+          return '<tr' + (u.name === state.unit ? ' class="mine"' : '') + '><td>' + esc(u.name) + '</td>' +
+            '<td class="num">' + num(u.total) + '</td><td class="num">' + num(u.checked) + '</td>' +
+            '<td class="pct"><span class="mini"><span style="width:' + p + '%"></span></span>' + pctText(u.checked, u.total) + '</td></tr>';
+        }).join('') || '<tr class="empty-row"><td colspan="4">ยังไม่มีข้อมูลสินทรัพย์</td></tr>';
+      }
+      $('dash-loading').hidden = true;
+      $('dash-body').hidden = false;
+    }
+    $('dash-scope').addEventListener('click', function (e) {
+      var scope = e.target.getAttribute && e.target.getAttribute('data-scope');
+      if (scope) { state.dashScope = scope; renderDash(); }
+    });
+    $('btn-dash-refresh').addEventListener('click', function () { loadDash(true); });
+
+    /* ================= ผู้ดูแล: เพิ่ม / แก้ไข / ลบ ครุภัณฑ์ ================= */
+    var Admin = {
+      items: [], total: 0, query: '', loaded: false,
+      editing: null,   // null = หน้ารายการ, { row: 0 } = เพิ่มใหม่, { row, original } = แก้ไข
+      armed: false, armTimer: 0,
+
+      reset: function () {
+        this.items = []; this.total = 0; this.query = ''; this.loaded = false; this.editing = null;
+        $('admin-q').value = '';
+        $('admin-items').innerHTML = '';
+        $('admin-count').textContent = '';
+      },
+
+      // เซิร์ฟเวอร์ปฏิเสธสิทธิ์ (หมดเวลาล็อกอิน/ไม่ใช่ผู้ดูแล) ให้กลับไปหน้าเข้าสู่ระบบ
+      denied: function (r) {
+        if (r && r.auth) { toast(r.message, 'err'); logout(); return true; }
+        return false;
+      },
+
+      open: function () {
+        this.showList();
+        if (!this.loaded) this.load(true);
+      },
+
+      showList: function () {
+        this.editing = null;
+        $('admin-editor').hidden = true;
+        $('admin-list').hidden = false;
+      },
+
+      load: async function (fresh) {
+        var btn = fresh ? $('btn-admin-search') : $('btn-admin-more');
+        setBusy(btn, true);
+        if (fresh) $('admin-count').textContent = 'กำลังโหลดรายการ…';
+        try {
+          var r = await server('adminListAssets', state.token, this.query, fresh ? 0 : this.items.length);
+          if (this.denied(r)) return;
+          if (!r || !r.success) { toast((r && r.message) || 'โหลดรายการไม่สำเร็จ', 'err'); return; }
+          this.items = fresh ? r.items : this.items.concat(r.items);
+          this.total = r.total;
+          this.loaded = true;
+          $('unit-list').innerHTML = (r.units || []).map(function (u) { return '<option value="' + esc(u) + '">'; }).join('');
+          this.renderList();
+        } catch (err) {
+          toast(errText(err), 'err');
+          if (fresh) $('admin-count').textContent = 'โหลดรายการไม่สำเร็จ กดค้นหาเพื่อลองอีกครั้ง';
+        } finally {
+          setBusy(btn, false);
+        }
+      },
+
+      renderList: function () {
+        $('admin-count').textContent = this.total
+          ? (this.query ? 'พบ ' : 'ทั้งหมด ') + num(this.total) + ' รายการ แสดง ' + num(this.items.length) + ' รายการล่าสุด แตะรายการเพื่อแก้ไขหรือลบ'
+          : (this.query ? 'ไม่พบรายการที่ตรงกับ "' + this.query + '"' : 'ยังไม่มีข้อมูลครุภัณฑ์ กด "เพิ่มรายการ" เพื่อเริ่มบันทึก');
+        $('admin-items').innerHTML = this.items.map(function (it, i) {
+          return '<button type="button" class="arow" data-index="' + i + '">' +
+            '<span class="arow-main"><span class="tag-no">' + esc(it.assetNumber) + (it.subNumber !== '' ? '-' + esc(it.subNumber) : '') + '</span>' +
+            '<span class="arow-desc">' + esc(it.description || 'ไม่มีคำอธิบาย') + '</span>' +
+            '<span class="arow-unit">' + esc(it.unit || 'ไม่ระบุหน่วยงาน') + '</span></span>' +
+            '<span class="badge ' + (it.status ? statusClass(it.status) : 'st-none') + '">' + esc(it.status || 'รอตรวจนับ') + '</span></button>';
+        }).join('');
+        $('btn-admin-more').hidden = this.items.length >= this.total;
+      },
+
+      // สร้างฟอร์มจากรายการช่องเดียวกับที่ใช้แสดงผลสินทรัพย์ + สถานะ
+      openEditor: function (editing, asset) {
+        this.editing = editing;
+        this.disarm();
+        var isNew = !editing.row;
+        var html = FIELDS.map(function (f) {
+          var key = f[0], value = asset[key] === undefined || asset[key] === null ? '' : asset[key];
+          var extra = '';
+          if (key === 'assetNumber' || key === 'description') extra += ' required';
+          if (key === 'costCenter') extra += ' list="unit-list"';
+          if (key === 'transferDate') extra += ' placeholder="เช่น 01/10/2566"';
+          if (key === 'acquisitionValue') extra += ' inputmode="decimal"';
+          if (key === 'assetNumber' || key === 'subNumber' || key === 'usefulLife') extra += ' inputmode="numeric"';
+          return '<label class="field"><span>' + esc(f[1]) +
+            (extra.indexOf('required') !== -1 ? ' (จำเป็น)' : '') + '</span>' +
+            '<input class="input" type="text" id="f-' + key + '" maxlength="500" value="' + esc(value) + '"' + extra + '></label>';
+        }).join('');
+        var current = asset.status || '';
+        var options = [''].concat(STATUSES.map(function (st) { return st.value; }));
+        if (current && options.indexOf(current) === -1) options.push(current); // สถานะเดิมที่อยู่นอกรายการ
+        html += '<label class="field wide"><span>สถานะการตรวจนับ</span><select class="input" id="f-status">' +
+          options.map(function (o) {
+            return '<option value="' + esc(o) + '"' + (o === current ? ' selected' : '') + '>' + esc(o || 'รอตรวจนับ (ยังไม่ระบุสถานะ)') + '</option>';
+          }).join('') + '</select></label>';
+        $('admin-fields').innerHTML = html;
+        $('admin-editor-title').textContent = isNew ? 'เพิ่มครุภัณฑ์ใหม่' : 'แก้ไขครุภัณฑ์';
+        $('admin-editor-sub').textContent = isNew
+          ? 'รายการใหม่จะถูกเพิ่มต่อท้ายชีต Assets'
+          : 'ทะเบียน ' + editing.original.assetNumber + ' แถวที่ ' + editing.row + ' ของชีต Assets';
+        $('admin-error').hidden = true;
+        $('admin-danger').hidden = isNew;
+        $('admin-list').hidden = true;
+        $('admin-editor').hidden = false;
+        window.scrollTo(0, 0);
+      },
+
+      edit: async function (item, btn) {
+        if (btn.disabled) return;
+        setBusy(btn, true);
+        var original = { assetNumber: item.assetNumber, subNumber: item.subNumber };
+        try {
+          var r = await server('adminGetAsset', state.token, item.row, original);
+          if (this.denied(r)) return;
+          if (!r || !r.success) {
+            toast((r && r.message) || 'เปิดรายการไม่สำเร็จ', 'err');
+            if (r && r.stale) this.load(true);
+            return;
+          }
+          this.openEditor({ row: r.row, original: original }, r.asset);
+        } catch (err) {
+          toast(errText(err), 'err');
+        } finally {
+          setBusy(btn, false);
+        }
+      },
+
+      fail: function (message) {
+        $('admin-error').textContent = message;
+        $('admin-error').hidden = false;
+        window.scrollTo(0, 0);
+      },
+
+      // หลังข้อมูลในชีตเปลี่ยน: โหลดรายการใหม่ และให้หน้าหลัก/แดชบอร์ดดึงยอดใหม่
+      afterChange: function (message) {
+        toast(message, 'ok');
+        state.dashAt = 0;
+        refreshCounts(true);
+        this.showList();
+        this.load(true);
+      },
+
+      save: async function () {
+        if (!this.editing) return;
+        var asset = {};
+        FIELDS.forEach(function (f) { asset[f[0]] = $('f-' + f[0]).value.trim(); });
+        asset.status = $('f-status').value;
+        if (!asset.assetNumber) { this.fail('กรุณากรอกทะเบียนสินทรัพย์'); return; }
+        if (!asset.description) { this.fail('กรุณากรอกคำอธิบายสินทรัพย์'); return; }
+        var btn = $('btn-admin-save');
+        setBusy(btn, true);
+        try {
+          var r = await server('adminSaveAsset', state.token, this.editing.row || 0, this.editing.original || null, asset);
+          if (this.denied(r)) return;
+          if (!r || !r.success) { this.fail((r && r.message) || 'บันทึกไม่สำเร็จ'); return; }
+          this.afterChange(r.message);
+        } catch (err) {
+          this.fail(errText(err));
+        } finally {
+          setBusy(btn, false);
+        }
+      },
+
+      // ลบ: กดครั้งแรก = ถามยืนยัน, กดอีกครั้งภายใน 6 วินาที = ลบจริง
+      disarm: function () {
+        clearTimeout(this.armTimer);
+        this.armed = false;
+        var btn = $('btn-admin-delete');
+        btn.textContent = 'ลบรายการนี้';
+        btn.classList.remove('armed');
+        $('btn-admin-keep').hidden = true;
+      },
+      remove: async function () {
+        if (!this.editing || !this.editing.row) return;
+        var self = this, btn = $('btn-admin-delete');
+        if (!this.armed) {
+          this.armed = true;
+          btn.textContent = 'ยืนยันลบ ' + this.editing.original.assetNumber;
+          btn.classList.add('armed');
+          $('btn-admin-keep').hidden = false;
+          this.armTimer = setTimeout(function () { self.disarm(); }, 6000);
+          return;
+        }
+        clearTimeout(this.armTimer);
+        setBusy(btn, true);
+        try {
+          var r = await server('adminDeleteAsset', state.token, this.editing.row, this.editing.original);
+          if (this.denied(r)) return;
+          if (!r || !r.success) {
+            this.fail((r && r.message) || 'ลบไม่สำเร็จ');
+            this.disarm();
+            return;
+          }
+          this.afterChange(r.message);
+        } catch (err) {
+          this.fail(errText(err));
+          this.disarm();
+        } finally {
+          setBusy(btn, false);
+        }
+      }
+    };
+
+    $('admin-search-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      Admin.query = $('admin-q').value.trim();
+      Admin.load(true);
+    });
+    $('btn-admin-more').addEventListener('click', function () { Admin.load(false); });
+    $('btn-admin-add').addEventListener('click', function () { Admin.openEditor({ row: 0 }, { costCenter: state.unit }); });
+    $('admin-items').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.arow') : null;
+      if (btn) Admin.edit(Admin.items[Number(btn.getAttribute('data-index'))], btn);
+    });
+    $('admin-editor').addEventListener('submit', function (e) { e.preventDefault(); Admin.save(); });
+    $('btn-admin-cancel').addEventListener('click', function () { Admin.showList(); window.scrollTo(0, 0); });
+    $('btn-admin-delete').addEventListener('click', function () { Admin.remove(); });
+    $('btn-admin-keep').addEventListener('click', function () { Admin.disarm(); });
+
+    /* ================= โหมดตัวอย่าง =================
+       ทำงานเฉพาะเมื่อเปิดไฟล์นี้นอก Google Apps Script (เช่น เปิดดูหน้าตาในเครื่อง)
+       เมื่ออยู่บน Apps Script ส่วนนี้จะไม่ถูกเรียกใช้เลย */
+    var Demo = (function () {
+      var unit = 'ภาควิชาอายุรศาสตร์';
+      var names = ['เครื่องวัดความดันโลหิตอัตโนมัติ', 'คอมพิวเตอร์ตั้งโต๊ะ', 'เตียงผู้ป่วยไฟฟ้า', 'เครื่องพิมพ์เลเซอร์', 'ตู้เย็นเก็บเวชภัณฑ์', 'เครื่องกระตุกหัวใจไฟฟ้า', 'รถเข็นจ่ายยา', 'เครื่องปรับอากาศ 24000 BTU'];
+      var rows = names.map(function (name, i) {
+        return {
+          assetNumber: String(100000000001 + i), subNumber: '0', inventoryNumber: 'INV-' + (2301 + i), description: name,
+          transferDate: '01/10/2566', acquisitionValue: num(18500 + i * 7250) + '.00', costCenter: unit, usefulLife: '5',
+          brand: ['Omron', 'Dell', 'Paramount', 'HP'][i % 4], model: 'M' + (100 + i), serialNumber: 'SN' + (48213 + i * 37),
+          location: 'อาคาร ภปร ชั้น ' + (3 + i), company: '1000', fundingCenter: '1001', status: i < 3 ? 'ใช้งานได้ปกติ' : ''
+        };
+      });
+      function counts() {
+        var done = rows.filter(function (r) { return r.status; }).length;
+        return { totalAssets: rows.length, checkedAssets: done, remainingAssets: rows.length - done };
+      }
+      function find(code) {
+        var parts = String(code).trim().split(/[^0-9A-Za-z]+/);
+        return rows.filter(function (r) { return parts.indexOf(r.assetNumber) !== -1; })[0];
+      }
+      var api = {
+        verifyLogin: function (username) {
+          return { success: true, unit: unit, counts: counts(), role: String(username).toLowerCase() === 'admin' ? 'admin' : 'user', token: 'demo' };
+        },
+        adminListAssets: function (token, query, offset) {
+          var q = String(query || '').toLowerCase();
+          var all = rows.map(function (r, i) { return { row: i + 2, assetNumber: r.assetNumber, subNumber: r.subNumber, description: r.description, unit: r.costCenter, status: r.status }; })
+            .filter(function (it) { return !q || (it.assetNumber + ' ' + it.description + ' ' + it.unit).toLowerCase().indexOf(q) !== -1; }).reverse();
+          return { success: true, total: all.length, items: all.slice(offset, offset + 5), units: [unit, 'ภาควิชาศัลยศาสตร์'] };
+        },
+        adminGetAsset: function (token, row) {
+          var a = rows[row - 2];
+          return a ? { success: true, row: row, asset: JSON.parse(JSON.stringify(a)) } : { success: false, stale: true, message: 'ข้อมูลในชีตเปลี่ยนไปแล้ว กรุณาค้นหารายการนี้ใหม่' };
+        },
+        adminSaveAsset: function (token, row, original, asset) {
+          var dup = rows.filter(function (r, i) { return i + 2 !== row && r.assetNumber === asset.assetNumber && String(r.subNumber || '0') === String(asset.subNumber || '0'); })[0];
+          if (dup) return { success: false, message: 'มีทะเบียน ' + asset.assetNumber + ' เลขที่ย่อย ' + (asset.subNumber || '0') + ' อยู่แล้ว' };
+          if (row) rows[row - 2] = asset; else rows.push(asset);
+          return { success: true, row: row || rows.length + 1, message: row ? 'บันทึกการแก้ไขแล้ว' : 'เพิ่มรายการแล้ว', asset: asset };
+        },
+        adminDeleteAsset: function (token, row) {
+          rows.splice(row - 2, 1);
+          return { success: true, message: 'ลบรายการแล้ว' };
+        },
+        getUnitAssetCount: counts,
+        findAssetByBarcode: function (code) {
+          var a = find(code);
+          return a ? { found: true, alreadyChecked: !!a.status, asset: JSON.parse(JSON.stringify(a)) }
+            : { found: false, message: 'ไม่พบข้อมูลสินทรัพย์สำหรับรหัส: ' + code,
+                hints: ['ไม่พบเลขนี้ในชีต Assets (ตรวจแล้ว ' + rows.length + ' แถว)', 'ตัวอย่างทะเบียนในคอลัมน์ A ของชีต: ' + rows[0].assetNumber + ' , ' + rows[1].assetNumber] };
+        },
+        updateAssetStatus: function (code, status, force) {
+          var a = find(code);
+          if (!a) return { success: false, message: 'ไม่พบ barcode นี้' };
+          if (a.status && !force) return { success: false, alreadyChecked: true, currentStatus: a.status, message: 'รายการนี้ถูกตรวจนับแล้ว (' + a.status + ')' };
+          a.status = status;
+          return { success: true, message: 'อัปเดตสถานะสำเร็จ', status: status, unit: unit, counts: counts() };
+        },
+        getDashboard: function () {
+          var names = STATUSES.map(function (s) { return s.value; });
+          var mine = { name: unit, total: 0, checked: 0, value: 0, counts: [0, 0, 0, 0], values: [0, 0, 0, 0] };
+          rows.forEach(function (r) {
+            var v = parseFloat(String(r.acquisitionValue).replace(/,/g, '')) || 0;
+            mine.total++; mine.value += v;
+            if (r.status) { var k = names.indexOf(r.status); mine.checked++; mine.counts[k]++; mine.values[k] += v; }
+          });
+          var others = [
+            { name: 'ภาควิชาศัลยศาสตร์', total: 42, checked: 31, value: 2815400, counts: [24, 5, 2, 0], values: [1650200, 380000, 121500, 0] },
+            { name: 'ภาควิชากุมารเวชศาสตร์', total: 36, checked: 9, value: 1942750, counts: [7, 1, 1, 0], values: [402300, 55000, 38900, 0] },
+            { name: 'ฝ่ายเทคโนโลยีสารสนเทศ', total: 58, checked: 58, value: 4120900, counts: [49, 3, 6, 0], values: [3611400, 187500, 322000, 0] }
+          ];
+          var all = { total: 0, checked: 0, value: 0, counts: [0, 0, 0, 0], values: [0, 0, 0, 0] };
+          [mine].concat(others).forEach(function (u) {
+            all.total += u.total; all.checked += u.checked; all.value += u.value;
+            for (var k = 0; k < 4; k++) { all.counts[k] += u.counts[k]; all.values[k] += u.values[k]; }
+          });
+          var now = new Date();
+          return { statuses: names, updatedAt: ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2), all: all, units: [mine].concat(others) };
+        },
+        searchAssets: function (q) {
+          var data = rows.filter(function (r) { return r.fundingCenter === String(q).trim(); })
+            .map(function (r) { return [r.assetNumber, r.description, r.status || UNSURVEYED_LABEL, !!r.status]; });
+          var done = data.filter(function (d) { return d[3]; }).length;
+          return { total: data.length, surveyed: done, unsurveyed: data.length - done, data: data };
+        }
+      };
+      return {
+        call: function (name, args) {
+          return new Promise(function (resolve) {
+            setTimeout(function () { resolve(api[name].apply(null, args)); }, 350);
+          });
+        }
+      };
+    })();
+    if (!hasGAS && !useAPI) $('demo-banner').hidden = false;
+  })();
+  </script>
+</body>
+
+</html>
